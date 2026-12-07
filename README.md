@@ -25,6 +25,7 @@ Sources:
 | 5 | tracking a time-varying Doppler a(t): ramp (choice of pole), sinusoid (frequency response), fly-by | done (see *Step 5 results*); built in new modules, existing ones unchanged |
 | 6 | second-order tracking loop vs first-order loop | **paused** after Part A (implementation, verification) and Part B (constant a, acquisition); Parts C (ramp), D (fly-by), E (frequency response) and the robustness check pending (see *Step 6 results*) |
 | 7 | other waveforms (OTFS) and multipath; detector bias explained (DC-line leakage) | done (see *Step 7 results*); new modules only |
+| 8 | acquisition with a growing N_seg (gear-shifting), lock detectors | Parts A–D done (see *Step 8 results*); Part E (fall-back) not done |
 
 ## Layout
 
@@ -912,6 +913,59 @@ but is ~10× noisier with one guard per frame (needs N_seg a multiple of
 P_samp and DC removal to keep its bias small), and keeps lock in multipath
 with spreads up to the guard length, with K_d unchanged and σ_e/K_d within
 about 0.5–1.7× of the single-path value.
+
+## Step 8 results: acquisition with N_seg gear-shifting
+
+Task file `tasks/step8_acquisition_gearshift.md` (advisor, Dec 2026): the
+capture half-width is ≈ P_samp/N_seg and K_d0 ≈ 2(4 − π)·N_seg/P_samp, so
+start with a small N_seg and increase it once the loop has converged.
+`ocdm_doppler/gearshift.py` (stages, lock indicators, switching rules, a
+lockstep runner with duty cycle), `verify_gearshift.py` (Part A),
+`study_gearshift.py` (Parts B–C) → `results/gearshift_partA.md`,
+`results/gearshift.md`, `figures/fig_gearshift_*.png`. DC-removed detector,
+OCDM, noiseless and the WP.
+
+- **Part A:** a one-stage schedule reproduces `run_loop_det` bit for bit;
+  K_d0 measured within 0.4 % of 2(4 − π)·N_seg/P (N_c 24000 and 48000);
+  at a = 1e-2 and 2e-2 the N_seg = 512 S-curve is centred on a_true (to
+  1e-4 h) with the expected slope. Lock indicators on known cases: the
+  sign-change rate alone would report lock outside the main lobe (80–100 %
+  of windows at 1.5–3 h, WP); with the cost-level indicator (L/L_ref ≥ 0.5)
+  no false alarm in any test case, 0–3 % misses in lock. Defaults kept:
+  ρ ≥ 0.3, κ = 0.5, η = K_d0 × a quarter of the next stage's half-width.
+- **Part B (constant a, â0 = 0, |a| up to 2e-2, 2 seeds):** every gear-shift
+  schedule (512 → 2048, 512 → 1024 → 2048; time-only, time + lock with
+  indicator 1, with indicator 2) captured every run. The single-stage
+  2048 / 4096 designs capture only |a| ≤ 8e-3 / 5e-3 and **outside that
+  lock falsely** on sidelobes at ε ≈ ±1.45 h, ±2.47 h, ±3.48 h, ±4.48 h
+  (2048: ±1.41e-2, ±2.41e-2) — a confident wrong answer. Time to lock
+  (final stage and |ε| < 5 × the predicted RMSE, captured runs only):
+  single 2048 3.6–4.2 s (an absolute tolerance from ε0 = −a needs
+  ln(|a|/tol)/g ≈ 6–7 time constants), three stages 0.5–0.8 s (indicator 2
+  fastest, 0.52 s). No switch lost lock (max |ε| after a switch ≤ 2.9e-4 vs
+  half-widths ≥ 9.8e-3). Steady state after lock = the single-stage design
+  and the prediction (RMSE 1.05e-6 / 3.2e-6, bias consistent with 0).
+  Indicator 2 switches earlier, at larger errors (1.5–2e-4 vs 1–3e-5),
+  which costs time in the 2-stage schedule but not in the 3-stage one.
+- **Part C (Socheleau motion: v0 ∈ ±10 m/s, acc ∈ ±1 m/s², 40 profiles,
+  3 s):** schedule 512 → 1024 → 2048. All configurations captured all
+  profiles except: the low-cost design (N_c 48000, N_seg 4096, M = 4)
+  33/40 — the 7 with |a(0)| > 5.25e-3 false-locked at ±7e-3; and the
+  first-order gear schedule with indicator 1, noiseless, 32/40 — under a
+  ramp the first-order lag gives e a non-zero mean, the sign-change rate
+  drops to 0 and the schedule stays in the 1024 stage (at the WP the noise
+  restores sign changes; indicator 2 is unaffected). In lock, indicator 1
+  reports "not locked" 100 % of the time for every first-order loop
+  (indicator 2: 0 %). First-order RMSE after lock ≈ 1.8e-4 (the ramp lag);
+  the second-order gear schedules reach 6e-6 (noiseless) / 2–3e-5 (WP), but
+  their acquisition stages (n95 = 101 blocks each) make them slow: final
+  stage at 1.8–2.4 s versus 0.5–0.7 s. The single-stage second-order loop
+  is still in its transient after 3 s (RMSE 3.8e-4; n95 = 6.2 s). No switch
+  lost lock.
+- **Not done:** Part E (falling back to a wider stage).
+- Suggested next (not run): first-order acquisition stages with a
+  second-order final stage (fast capture, no ramp lag); indicator 2 (or a
+  lag-tolerant indicator) for first-order loops under motion.
 
 ## Step 1 findings (CB-SFS)
 

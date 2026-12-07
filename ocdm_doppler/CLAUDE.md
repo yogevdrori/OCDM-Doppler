@@ -437,6 +437,35 @@ Practical notes (Step 7):
   per path): OCDM 4 paths ~0.1–0.3 s/block, OTFS-frame ~0.29 s/block per
   worker; timings on this machine vary 2–4× between runs.
 
+### Step 8 (Parts A–D done; Part E not done)
+
+Task file `../tasks/step8_acquisition_gearshift.md`. Allowed edits as
+before. `gearshift.py`: `Stage(N_seg, pole, order, K_d0)` (second order =
+Step 6 equal-B_L critically damped design of the pole), `GearConfig`
+(stages, rule `TimeOnly` / `TimeLock`, indicator "rho" / "avg", ρ ≥ 0.3,
+κ = 0.5), `run_gearshift` (several configurations in lockstep, own state per
+SNR, duty cycle M; one stage == `run_loop_det` bit for bit). K_d0 table:
+`results/gearshift_kd0.json`. Scripts: `../verify_gearshift.py` (Part A),
+`../study_gearshift.py --part B|C|report` (tasks in waves of --procs,
+`--resume`; raw `results/gearshift_raw/`). Results in README *Step 8
+results* and `results/gearshift.md`.
+
+Decisions (Yogev): three-stage schedule 512 → 1024 → 2048; reduced runs
+(Part B 2 seeds × 1300 blocks, Part C 40 profiles); the two indicators kept
+apart throughout; acquisition stages reported as too short to test the
+per-stage error.
+
+Open items after Step 8:
+- Indicator 1 (sign-change rate) is blind to lock under a ramp with a
+  first-order loop (lag ⇒ e has a non-zero mean): it never confirms lock
+  (and, noiseless, can stall the schedule). Indicator 2 tolerates it. A
+  lag-tolerant indicator, or second-order final stages, are untested.
+- Second-order acquisition stages are slow (n95 101 blocks at p = 0.9):
+  try first-order acquisition stages + a second-order final stage.
+- Part E (fall-back to a wider stage) not done.
+- The machine goes into standby during long runs unless disabled (two
+  stalls of ~45 min in Steps 7–8).
+
 `study_cbsfs_accuracy.py` is the sweep script that produced the numeric
 tables in the README (record length `M`, segment length `N_seg`, harmonic
 index `k`). Not part of the package; run standalone from the parent

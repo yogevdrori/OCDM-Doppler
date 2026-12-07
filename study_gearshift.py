@@ -224,16 +224,18 @@ def stages_of(cfg):
     return cfg.stages
 
 
-def run_metrics(eps, stage_idx, sw, cfg, snr, capt_tol, nc=24000):
-    """Metrics of one run (one configuration, one SNR)."""
+def run_metrics(eps, stage_idx, sw, cfg, snr, capt_tol, nc=24000,
+                nwin=100):
+    """Metrics of one run (one configuration, one SNR); capture is judged
+    over the last nwin updates."""
     n = eps.size
     last = len(cfg.stages) - 1
     in_final = stage_idx == last
     reached = bool(in_final[-1])
     ok = in_final & (np.abs(eps) < capt_tol)
-    tail = eps[-100:]
+    tail = eps[-nwin:]
     captured = bool(reached and abs(tail.mean()) < capt_tol
-                    and np.all(ok[-100:]))
+                    and np.all(ok[-nwin:]))
     # time to lock: first block from which ok holds to the end
     bad = np.flatnonzero(~ok)
     t_lock = int(bad[-1] + 1) if bad.size else 0
@@ -254,7 +256,12 @@ def run_metrics(eps, stage_idx, sw, cfg, snr, capt_tol, nc=24000):
     for q, (s0, s1) in enumerate(zip(starts, ends)):
         j = q
         n95j = cfg.stages[j].n95()
-        seg = eps[s0 + n95j:s1]
+        first = s0 + n95j
+        if j == last and captured:
+            # the final stage: after lock + n95, so a long pull-in (single
+            # stage) is not counted as noise
+            first = max(first, t_lock + n95j)
+        seg = eps[first:s1]
         pred = rmse_pred(cfg.stages[j], snr, nc)
         per_stage.append((j, cfg.stages[j].N_seg, int(seg.size),
                           float(seg.std()) if seg.size > 5 else np.nan,
@@ -287,8 +294,17 @@ def report_b(raw, n, seeds, figd):
          "eight configurations on the same blocks. Captured: in the final "
          "stage and |mean ε| over the last 100 blocks < 5 × the final "
          "stage's predicted steady-state RMSE (and every one of those blocks "
-         "within it). Time to lock: first block from which that holds to "
-         "the end.", "",
+         "within it).", "",
+         "**Time to lock (definition):** the first block from which the run "
+         "is in its final stage *and* |ε| = |â − a| stays below the same "
+         "tolerance (5 × the final stage's predicted steady-state RMSE: "
+         "noiseless 6.0e-6, WP 1.6e-5 for a 2048 final stage) for every "
+         "remaining block. For the multi-stage schedules it is therefore "
+         "the time at which the error falls below that threshold, not the "
+         "time of entering the final stage (the switch times are listed "
+         "separately). Medians are over the **captured runs only**: for the "
+         "single-stage designs this excludes every run outside their "
+         "capture range (all of which locked falsely, see below).", "",
          "### Capture (runs captured / runs) per a_true", ""]
     snr_s = {float("inf"): "∞", 4.0: "WP"}
     for snr in SNRS:
@@ -304,10 +320,31 @@ def report_b(raw, n, seeds, figd):
                 cells.append(f"{c}/{len(rr)}")
             L.append(f"| {cfg.label} | " + " | ".join(cells) + " |")
         L.append("")
-    # false locks
-    L += ["### Not captured: where did the loop end? (final mean ε, "
-          "stage reached)", ""]
+    # false locks: summary
     fl = [r for r in rows if not r["captured"]]
+    L += ["### Outside their capture range the single-stage designs lock "
+          "falsely", "",
+          "They do not merely fail to converge: every uncaptured run of the "
+          "single-stage designs settled on a stable false-lock point, a "
+          "sidelobe of the cost function, at ε = â − a ≈ ±(n + ½)·h, "
+          "slightly inside (1.45 h, 2.47 h, 3.48 h, 4.48 h; h = "
+          "P_samp/N_seg, the capture half-width) — the same points as "
+          "the Step 3 S-curve (±1.41e-2, ±2.41e-2 for N_seg = 2048). A "
+          "receiver with these designs would report a wrong Doppler with "
+          "full confidence (the loop is quiet there). None of the gear-shift "
+          "runs did this. This is the key argument for gear-shifting.", "",
+          "| design | h | a_true | false-lock ε (mean over runs and SNRs) "
+          "| ε / h | â |", "|---|---|---|---|---|---|"]
+    for lab in ("2048", "4096"):
+        hw = P / int(lab)
+        for a in sorted({r["a"] for r in fl if r["cfg"] == lab}):
+            ee = [r["final_err"] for r in fl if r["cfg"] == lab and
+                  r["a"] == a]
+            em = float(np.mean(ee))
+            L.append(f"| single {lab} | {hw:.2e} | {a:+.3e} | {em:+.3e} | "
+                     f"{em / hw:+.2f} | {a + em:+.2e} |")
+    L += ["", "### Not captured: every run (final mean ε, stage reached)",
+          ""]
     if fl:
         L += ["| configuration | a_true | SNR | seed | final ε | final stage "
               "reached |", "|---|---|---|---|---|---|"]
@@ -317,23 +354,39 @@ def report_b(raw, n, seeds, figd):
                      f"{'yes' if r['reached'] else 'no'} |")
     L.append("")
     # time to lock and switch times
-    L += ["### Time to lock and switch times (captured runs; blocks, "
+    L += ["### Time to lock and switch times (captured runs only; blocks, "
           "1 block = 6 ms)", "",
-          "| configuration | SNR | time to lock: median (min–max) | "
-          "[s] | first switch: median | second switch: median |",
-          "|---|---|---|---|---|---|"]
+          "Single-stage designs: 'linear model' = ln(|ε0|/tol)/(−ln p) with "
+          "ε0 = −a_true (â0 = 0), the time a linear first-order loop needs "
+          "to bring the error below the absolute tolerance — about 6–7 time "
+          "constants, versus 3 for n95 (n95 = 299 blocks = 1.79 s at "
+          "p = 0.99, which measures 95 % of the *relative* step). That, and "
+          "not a slow capture, is what drives the 3.6–4.2 s.", "",
+          "| configuration | SNR | runs | time to lock: median (min–max) | "
+          "[s] | linear model (median) | first switch: median | second "
+          "switch: median |", "|---|---|---|---|---|---|---|---|"]
     for cfg in cfgs:
         for snr in SNRS:
             rr = [r for r in rows if r["cfg"] == cfg.label and r["snr"] == snr
                   and r["captured"]]
             if not rr:
-                L.append(f"| {cfg.label} | {snr_s[snr]} | – | – | – | – |")
+                L.append(f"| {cfg.label} | {snr_s[snr]} | 0 | – | – | – | – "
+                         "| – |")
                 continue
             tl = np.array([r["t_lock"] for r in rr])
             s1 = [r["switches"][0][0] for r in rr if len(r["switches"]) > 0]
             s2 = [r["switches"][1][0] for r in rr if len(r["switches"]) > 1]
-            L.append(f"| {cfg.label} | {snr_s[snr]} | {np.median(tl):.0f} "
-                     f"({tl.min()}–{tl.max()}) | {np.median(tl) * .006:.2f} | "
+            if len(cfg.stages) == 1:
+                tol = 5 * rmse_pred(cfg.stages[0], snr)
+                p_ = cfg.stages[0].pole
+                lin = np.median([math.log(abs(r["a"]) / tol) / -math.log(p_)
+                                 for r in rr])
+                lin_s = f"{lin:.0f} ({lin * .006:.2f} s)"
+            else:
+                lin_s = "–"
+            L.append(f"| {cfg.label} | {snr_s[snr]} | {len(rr)} | "
+                     f"{np.median(tl):.0f} ({tl.min()}–{tl.max()}) | "
+                     f"{np.median(tl) * .006:.2f} | {lin_s} | "
                      + (f"{np.median(s1):.0f}" if s1 else "–") + " | "
                      + (f"{np.median(s2):.0f}" if s2 else "–") + " |")
     L.append("")
@@ -393,11 +446,16 @@ def report_b(raw, n, seeds, figd):
     L.append("")
     # error per stage
     L += ["### Error per stage (std of ε within each stage, excluding its "
-          "first n95 blocks; median over runs) vs prediction "
-          "(σ_e/K_d)(N_seg)·√B_L", "",
+          "first n95 blocks; final stage: from time to lock + n95; median "
+          "over captured runs) vs prediction (σ_e/K_d)(N_seg)·√B_L", "",
+          "The acquisition stages are **too short to test** the prediction: "
+          "after their first n95 blocks only 14–54 blocks remain, still "
+          "inside the convergence transient (512 stages: the measured value "
+          "is transient, not noise) or too few correlated blocks for a "
+          "variance (1024 stages). Only the final stages test it.", "",
           "| configuration | SNR | stage (N_seg) | runs | blocks used "
-          "(median) | std measured | predicted |", "|---|---|---|---|---|---|"
-          "---|"]
+          "(median) | std measured | predicted | test |",
+          "|---|---|---|---|---|---|---|---|"]
     for cfg in cfgs:
         for snr in SNRS:
             for j, stg in enumerate(cfg.stages):
@@ -407,10 +465,12 @@ def report_b(raw, n, seeds, figd):
                       np.isfinite(x[3])]
                 if not ps:
                     continue
+                ok = "final stage" if j == len(cfg.stages) - 1 else \
+                    "too short to test"
                 L.append(f"| {cfg.label} | {snr_s[snr]} | {j} ({stg.N_seg}) "
                          f"| {len(ps)} | {np.median([x[2] for x in ps]):.0f} "
                          f"| {np.median([x[3] for x in ps]):.2e} | "
-                         f"{ps[0][4]:.2e} |")
+                         f"{ps[0][4]:.2e} | {ok} |")
     L.append("")
     plot_b(rows, cfgs, store, n, figd)
     return L, rows
@@ -468,16 +528,23 @@ def example_plot(rows, cfgs, store, figd):
                        if i >= 0]
                 starts = [0] + [i for i, _ in sws]
                 ends = [i for i, _ in sws] + [eps.size]
+                info = []
                 for q, (s0, s1) in enumerate(zip(starts, ends)):
+                    stg = cfg.stages[q]
                     if q > 0:
                         ax.axvline(s0 * .006, color="k", ls="--", lw=0.8)
-                    stg = cfg.stages[q]
+                    ax.text(s0 * .006 + 0.02, -2e-2, f"{stg.N_seg}",
+                            fontsize=7, va="bottom")
                     seg = eps[s0 + stg.n95():s1]
-                    meas = f"{seg.std():.1e}" if seg.size > 5 else "–"
-                    ax.text((s0 + 0.02 * eps.size) * .006, 2e-2,
-                            f"N_seg {stg.N_seg}\nstd {meas}\npred "
-                            f"{rmse_pred(stg, snr):.1e}", fontsize=7,
-                            va="top")
+                    meas = (f"{seg.std():.1e}" if seg.size > 5 else "–")
+                    note = ("" if q == len(cfg.stages) - 1 else
+                            " (too short)")
+                    info.append(f"N_seg {stg.N_seg} [{s0 * .006:.2f}–"
+                                f"{s1 * .006:.2f} s]: std {meas}, pred "
+                                f"{rmse_pred(stg, snr):.1e}{note}")
+                ax.text(0.99, 0.97, "\n".join(info), transform=ax.transAxes,
+                        fontsize=7, va="top", ha="right",
+                        bbox=dict(fc="white", ec="0.7", alpha=0.85))
                 ax.set_title(f"{cfg.label}, a = {a:.3e}, "
                              f"{'noiseless' if s == 0 else 'WP'}",
                              fontsize=9.5)
@@ -523,18 +590,22 @@ def report_c(raw, n24, n48, n_prof, best, figd):
                     tol = 0.25 * P / cfg.stages[-1].N_seg
                     met = run_metrics(eps, z[pre + "stage"][m, s],
                                       z[pre + "switches"][m, s], cfg, snr,
-                                      tol, nc)
-                    s0 = met["t_lock"] + cfg.stages[-1].n95()
-                    rm = (float(np.sqrt(np.mean(eps[s0:] ** 2)))
-                          if met["captured"] and eps.size - s0 >= 20
-                          else np.nan)
+                                      tol, nc, nwin=int(round(0.3 / dt)))
+                    # RMSE over the last 1 s of the captured runs
+                    n1 = int(round(1.0 / dt))
+                    rm = (float(np.sqrt(np.mean(eps[-n1:] ** 2)))
+                          if met["captured"] else np.nan)
+                    fin = np.flatnonzero(z[pre + "stage"][m, s] ==
+                                         len(cfg.stages) - 1)
+                    met["t_final"] = (int(fin[0]) * dt if fin.size
+                                      else np.nan)
                     # how often the lock indicators fail while locked
                     if met["captured"]:
-                        lk = slice(met["t_lock"] + cfg.stages[-1].window(),
-                                   None)
-                        i1 = z[pre + "ind1"][m, s, lk]
-                        i3 = z[pre + "ind3"][m, s, lk]
-                        i2 = z[pre + "ind2"][m, s, lk]
+                        lk = slice(met["t_lock"], None)
+                        full = np.isfinite(z[pre + "lratio"][m, s, lk])
+                        i1 = z[pre + "ind1"][m, s, lk][full]
+                        i3 = z[pre + "ind3"][m, s, lk][full]
+                        i2 = z[pre + "ind2"][m, s, lk][full]
                         if i1.size:
                             rho_drop.setdefault((cfg.label, snr), []).append(
                                 (float(np.mean(~(i1 & i3))),
@@ -550,15 +621,28 @@ def report_c(raw, n24, n48, n_prof, best, figd):
          "acc ~ U[−1, 1] m/s², 3 s, â0 = 0. Gear schedule: the best of "
          f"Part B at the WP: **{best}**. Captured: in the final stage and "
          "|â − ā| below a quarter of the final stage's capture half-width "
-         "over the last 100 blocks (first-order loops have a ramp lag up to "
-         "~4e-4, so the Part B criterion would not apply). Time to lock: "
-         "first block from which that holds to the end. RMSE after lock: "
-         "from time to lock + n95 of the final stage to the end of the "
-         "3 s.", "",
-         "| configuration | SNR | captured | time to lock [s]: median "
-         "(90 %) | RMSE after lock: median (90 %) | lock decision false "
-         "while locked: ind1&3 / ind2&3 (median) |",
-         "|---|---|---|---|---|---|"]
+         "over the last 0.3 s of the run (50 blocks of 6 ms, 6 updates of "
+         "48 ms for the low-cost design; the second-order gear schedules "
+         "enter their final stage only at 1.8–2.4 s, so a longer window "
+         "would not fit the 3 s; first-order loops have a ramp lag "
+         "up to ~4e-4, so the Part B criterion would not apply). Time to "
+         "lock: first update from which the run is in its final stage and "
+         "within that tolerance to the end; medians over captured runs. "
+         "RMSE after lock: over the last 1 s of the captured runs (the "
+         "second-order final stage has n95 = 1033 blocks = 6.2 s, longer "
+         "than the run, so its value can include the end of its transient). "
+         "'Final stage reached': runs in the final stage at the end, and the "
+         "median time it was entered. 'Lock decision false while locked': "
+         "fraction of the blocks after time to lock, with a full indicator "
+         "window (W = n95 of the final stage), in which the decision "
+         "(indicator 1 or 2, each with indicator 3) says *not* locked; '–' "
+         "when the window never fills within the 3 s (second-order final "
+         "stage: W = 1033 blocks).", "",
+         "| configuration | SNR | captured | final stage reached (median "
+         "entry [s]) | time to lock [s]: median (90 %) | RMSE after lock "
+         "(last 1 s): median (90 %) | lock decision false while locked: "
+         "ind1&3 / ind2&3 (median) |",
+         "|---|---|---|---|---|---|---|"]
     for lab in labels:
         for snr in SNRS:
             rr = [r for r in rows if r["cfg"] == lab and r["snr"] == snr]
@@ -566,7 +650,11 @@ def report_c(raw, n24, n48, n_prof, best, figd):
             tl = np.array([r["t_lock"] * r["dt"] for r in cap])
             rm = np.array([r["rmse"] for r in cap if np.isfinite(r["rmse"])])
             dr = rho_drop.get((lab, snr), [])
+            reach = [r for r in rr if r["reached"]]
+            tf = [r["t_final"] for r in reach if np.isfinite(r["t_final"])]
             L.append(f"| {lab} | {snr_s[snr]} | {len(cap)}/{len(rr)} | "
+                     f"{len(reach)}/{len(rr)} ("
+                     + (f"{np.median(tf):.2f}" if tf else "–") + ") | "
                      + (f"{np.median(tl):.2f} ({np.percentile(tl, 90):.2f})"
                         if tl.size else "–") + " | "
                      + (f"{np.median(rm):.1e} ({np.percentile(rm, 90):.1e})"
