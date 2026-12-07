@@ -34,6 +34,8 @@ from .cbsfs_dc import cost_function_dc
 from .channel_norm import (mean_received_power, power_factor,
                            normalised_params)
 from .loop_wf2 import run_loop_det, open_loop_det
+from .gearshift import (Stage, GearConfig, TimeOnly, TimeLock,
+                        run_gearshift, GearshiftResult, kd0_analytic)
 
 __all__ = [
     "SystemParams",
@@ -87,4 +89,12 @@ __all__ = [
     "normalised_params",
     "run_loop_det",
     "open_loop_det",
+    # Step 8: N_seg gear-shifting
+    "Stage",
+    "GearConfig",
+    "TimeOnly",
+    "TimeLock",
+    "run_gearshift",
+    "GearshiftResult",
+    "kd0_analytic",
 ]
