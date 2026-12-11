@@ -455,13 +455,23 @@ Decisions (Yogev): three-stage schedule 512 → 1024 → 2048; reduced runs
 apart throughout; acquisition stages reported as too short to test the
 per-stage error.
 
+Follow-ups (Dec 2026): `gearshift2.py` (Stage2 with per-stage duty cycle
+M, GearConfig2 with b_init "carry"/"zero"/"slope" and indicator "rho_d" =
+lag-tolerant 1', block-driven `run_gearshift2` == `run_gearshift` bit for
+bit with M = 1) and `../study_gearshift2.py` → `results/gearshift2.md`.
+Part C "time to lock" in `gearshift.md` is the time to *capture*
+(|ε| < h/4); the comparable strict definition is in `gearshift2.md`.
+Option B run (5 hybrid / first-order configurations at N_c 24000, 3
+low-cost gear-shift configurations at 48000, 40 profiles).
+
 Open items after Step 8:
 - Indicator 1 (sign-change rate) is blind to lock under a ramp with a
-  first-order loop (lag ⇒ e has a non-zero mean): it never confirms lock
-  (and, noiseless, can stall the schedule). Indicator 2 tolerates it. A
-  lag-tolerant indicator, or second-order final stages, are untested.
-- Second-order acquisition stages are slow (n95 101 blocks at p = 0.9):
-  try first-order acquisition stages + a second-order final stage.
+  first-order loop (lag ⇒ e has a non-zero mean); indicator 1' (e minus
+  its window mean) fixes that at the WP but not noiseless (e drifts while
+  ε settles); indicator 2 works in both.
+- The equal-B_L second-order final stage (n95 6.2 s) is too slow to settle
+  in 3 s even with b̂ from the slope; a faster second-order final stage
+  (larger B_L) or a longer run is untested.
 - Part E (fall-back to a wider stage) not done.
 - The machine goes into standby during long runs unless disabled (two
   stalls of ~45 min in Steps 7–8).

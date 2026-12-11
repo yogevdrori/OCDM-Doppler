@@ -36,6 +36,8 @@ from .channel_norm import (mean_received_power, power_factor,
 from .loop_wf2 import run_loop_det, open_loop_det
 from .gearshift import (Stage, GearConfig, TimeOnly, TimeLock,
                         run_gearshift, GearshiftResult, kd0_analytic)
+from .gearshift2 import (Stage2, GearConfig2, run_gearshift2,
+                         GearshiftResult2)
 
 __all__ = [
     "SystemParams",
@@ -97,4 +99,8 @@ __all__ = [
     "run_gearshift",
     "GearshiftResult",
     "kd0_analytic",
+    "Stage2",
+    "GearConfig2",
+    "run_gearshift2",
+    "GearshiftResult2",
 ]

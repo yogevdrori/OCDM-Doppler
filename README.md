@@ -963,9 +963,38 @@ OCDM, noiseless and the WP.
   is still in its transient after 3 s (RMSE 3.8e-4; n95 = 6.2 s). No switch
   lost lock.
 - **Not done:** Part E (falling back to a wider stage).
-- Suggested next (not run): first-order acquisition stages with a
-  second-order final stage (fast capture, no ramp lag); indicator 2 (or a
-  lag-tolerant indicator) for first-order loops under motion.
+
+**Follow-ups** (`results/gearshift2.md`, `ocdm_doppler/gearshift2.py`,
+`study_gearshift2.py`; `results/gearshift.md` unchanged):
+- **Time to lock, two definitions.** Part C's "time to lock" in
+  `gearshift.md` is the time to *capture* (|ε| < h/4, 2.44e-3 for 2048):
+  ~150× looser than Part B's 5 × RMSE, hence the 0.29 s of the single-stage
+  design. Comparable to Part B, *locked* = |ε − ε_lag| < 5 × the predicted
+  RMSE (ε_lag = −β_u/g for a first-order final stage, 0 for second order).
+  Within the 3-s profiles: single 2048 locks 5/40 (noiseless) / 10/40 (WP);
+  first-order 3-stage (lock, ind2) 26/40 / 40/40 in ≈ 2 s — the noiseless
+  misses are exactly the profiles with |acc| ≥ 0.51 m/s² (the lag jumps
+  from β/0.1 to β/0.01 at the switch and needs 100·ln(jump/tol) blocks,
+  2.0–2.5 s with the noiseless tolerance 6e-6 versus 1.5–1.9 s at the WP).
+- **Figures:** `fig_gearshift_rms_vs_time.png` (moving RMS over 20 blocks,
+  predicted level per stage) and `fig_gearshift_staircase.png` (1500 blocks
+  per stage, 3 seeds): every stage reaches its predicted RMS at the WP
+  (within 2 se); noiseless the 1024 / 2048 stages are 13–18 % below it.
+- **Hybrid schedules** (first-order 512 → 1024, second-order 2048): b̂ from
+  the slope of â at the switch cuts the RMS of the first 0.5 s after it
+  from ≈ 8–9e-5 (b̂ = 0) to 1.4–1.7e-5 noiseless and ≈ 5e-5 at the WP
+  (b̂ error 16–17 % / 54–77 %); RMSE in the last 1 s 2.7–3.0e-5 / 8.7–9.2e-5
+  versus 1.8e-4 for the first-order schedule (ramp lag) and 1.6–1.7e-4 with
+  b̂ = 0. But the equal-B_L second-order stage (n95 = 1033 blocks = 6.2 s)
+  has not settled within 3 s: strict lock 1–5/40. Low-cost gear-shift
+  (512 M 1 → 1024 M 1 → 4096 M 4): **captures 40/40** (the single-stage
+  low-cost design 33/40); hybrid version RMSE 1.1–1.5e-5 / 3.7–4.2e-5.
+- **Lag-tolerant indicator 1'** (e minus its window mean): accepts lock
+  under a ramp at the WP (0 % miss, indicator 1: 100 %), but misses 81 %
+  noiseless, where e drifts smoothly while ε settles (lag-1 autocorrelation
+  0.95). Indicator 2 accepts lock in both. Not testable within 3 s for the
+  second-order final stages (window 1033 blocks).
+- No switch lost lock in any configuration.
 
 ## Step 1 findings (CB-SFS)
 
