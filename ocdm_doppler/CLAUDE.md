@@ -469,9 +469,14 @@ Open items after Step 8:
   first-order loop (lag ⇒ e has a non-zero mean); indicator 1' (e minus
   its window mean) fixes that at the WP but not noiseless (e drifts while
   ε settles); indicator 2 works in both.
-- The equal-B_L second-order final stage (n95 6.2 s) is too slow to settle
-  in 3 s even with b̂ from the slope; a faster second-order final stage
-  (larger B_L) or a longer run is untested.
+- (Resolved, `../study_gearshift3.py` → `results/gearshift3.md`): for the
+  Socheleau accelerations the final stage must be fast: first order
+  p = 0.8 (fixed design, from RMSE² = (β/g)² + σ²g/(2 − g)) or the
+  critically damped second order with that B_L (b̂ from the slope; best:
+  5.6e-6 noiseless / 1.6e-5 WP, matches the linear model). Indicator 2 is
+  the lock indicator from now on (Yogev). Low-cost design (48 ms updates):
+  optimum g ≈ 1; its noiseless second-order RMSE is above prediction
+  (9.3e-6 vs 5.3e-6, unexplained).
 - Part E (fall-back to a wider stage) not done.
 - The machine goes into standby during long runs unless disabled (two
   stalls of ~45 min in Steps 7–8).

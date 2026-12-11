@@ -996,6 +996,27 @@ OCDM, noiseless and the WP.
   second-order final stages (window 1033 blocks).
 - No switch lost lock in any configuration.
 
+**Final-stage bandwidth for the Socheleau accelerations**
+(`results/gearshift3.md`, `study_gearshift3.py`; indicator 2 from now on).
+p = 0.99 was designed for near-constant Doppler; with a ramp the first-order
+RMSE² = (β/g)² + σ²·g/(2 − g), optimum g* ≈ (4β²/σ²)^(1/3): at the WP
+p* = 0.88 / 0.82 / 0.72 (exact) for |acc| = 0.25 / 0.5 / 1 m/s²
+(RMSE 1.4 / 1.8 / 2.4e-5 vs 1–4e-4 at p = 0.99); one fixed design over
+|acc| ~ U[0, 1] gives p = 0.80. 512 → 1024 → final stage, 40 profiles:
+- (a) first order p = 0.8: strict lock 40/40 noiseless and WP at 0.52 s
+  (the entry into the final stage), RMSE last 1 s 1.07e-5 / 1.98e-5
+  (predicted 1.11e-5 / 1.82e-5);
+- (b) oracle p* per profile: 39/40 / 40/40, 9.2e-6 / 1.98e-5 — no gain over
+  (a) at the WP (the optimum is flat), some noiseless;
+- (c) second order, B_L of p = 0.8, b̂ from the slope: 40/40 / 40/40,
+  **5.6e-6 / 1.6e-5** (predicted 5.6e-6 / 1.5e-5), flat in |acc| (no lag);
+  about 11× better than the p = 0.99 designs at the WP (1.8e-4).
+- Low-cost gear-shift (48 ms updates): the slope per update is as large as
+  the detector noise, so the optimum is g ≈ 1 (p ≈ 0: no averaging).
+  First order p = 0: captured 40/40, strict lock 31/40 / 40/40 at 1.03 s,
+  RMSE 1.0e-5 / 1.8e-5; second order (B_L = 1): 32/40 / 40/40,
+  9.3e-6 / 1.7e-5 (noiseless above its prediction of 5.3e-6).
+
 ## Step 1 findings (CB-SFS)
 
 **`Delta = 0` must be in the CB-SFS lag set.** Omitting it (using
