@@ -481,6 +481,28 @@ Open items after Step 8:
 - The machine goes into standby during long runs unless disabled (two
   stalls of ~45 min in Steps 7–8).
 
+### Open item (found in Step 9, Dec 2026): the OCDM signal exceeds ±fs/2
+
+The continuous-time OCDM model (signal_model.OCDMSignal.tx: chirp k sweeps
+from k·fs/N down to (k − N)·fs/N) occupies about ±fs, not ±fs/2, so every
+stream sampled at fs = 4 MHz (one sample per chip, the CB-SFS / loop input
+of all steps) is aliased, and |r|² even more (Socheleau's CSB requires
+fs ≥ 4B). Measured on 2000 symbols, 16× oversampled:
+
+| quantity | value |
+|---|---|
+| power of x within ±fs/2 / ±fs / ±2fs | 74.7 % / 98.6 % / 99.7 % |
+| 99 % band of x | [−1.11, +1.05]·fs → one-sided B ≈ 1.1·fs |
+| 99 % band of \|x\|² (DC removed) | ±1.22·fs |
+| 4B (Socheleau's condition) | ≈ 4.4·fs |
+| fundamental cyclic coefficient of \|x\|² sampled at 1 / 2 / 4 / 16·fs | 0.1845 / 0.1843 / 0.1842 / 0.1842 |
+
+The fundamental line changes by only 0.2 %, but harmonics k = 1 + 20m of the
+mean-power pattern fold onto it; with Doppler they land at mu1 − 1 = −19a,
++21a, … (spurious lines, ~5 % of the amplitude). Yogev: do not change the
+model now; Step 9 uses the fs stream for CSB (same input as the loop) with a
+labelled 5·fs check variant.
+
 `study_cbsfs_accuracy.py` is the sweep script that produced the numeric
 tables in the README (record length `M`, segment length `N_seg`, harmonic
 index `k`). Not part of the package; run standalone from the parent

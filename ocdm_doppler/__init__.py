@@ -38,6 +38,8 @@ from .gearshift import (Stage, GearConfig, TimeOnly, TimeLock,
                         run_gearshift, GearshiftResult, kd0_analytic)
 from .gearshift2 import (Stage2, GearConfig2, run_gearshift2,
                          GearshiftResult2)
+from .csb_socheleau import (CSBConfig, CSBResult, csb_cost, csb_grad, czt,
+                            csb_grid, csb_estimate, received_stream)
 
 __all__ = [
     "SystemParams",
@@ -103,4 +105,13 @@ __all__ = [
     "GearConfig2",
     "run_gearshift2",
     "GearshiftResult2",
+    # Step 9: Socheleau's CSB estimator (baseline)
+    "CSBConfig",
+    "CSBResult",
+    "csb_cost",
+    "csb_grad",
+    "czt",
+    "csb_grid",
+    "csb_estimate",
+    "received_stream",
 ]
