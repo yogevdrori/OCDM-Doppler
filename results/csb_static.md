@@ -286,12 +286,32 @@ Specified loop by |a_true|:
 | u (\|a\| up to 6.67e-3) | 40 | 0.0000 | 4.75e-05 / 2.38e-05 / 1.51e-05 |
 | s (\|a\| < 3.5e-4) | 10 | 0.0000 | 4.81e-05 / 2.46e-05 / 1.61e-05 |
 
+## Diagnostic: where the one-block refinement loses against CSB-1D
+
+From `diag_csb_refinement.py` (`results/csb_diag_refinement.md`):
+
+| M | N_seg | δ·N_seg: K_d0 measured |
+|---|---|---|
+| 1 | 8192 | 0.1: 270.8, 0.25: 701.6, 0.5: 1630.3 |
+| 4 | 32768 | 0.1: 1086.1, 0.25: 2814.4, 0.5: 6547.7 |
+| 10 | 32768 | 0.1: 1085.5, 0.25: 2812.8, 0.5: 6543.8 |
+
+| M | SNR | CSB-1D | argmax C | refinement δ = 0.1 | δ = 0.25 (T) | δ = 0.5 | argmax C / CSB-1D | refinement(0.25) / argmax C |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 4 | 2.49e-05 ± 1e-06 | 3.07e-05 ± 2e-06 | 3.06e-05 ± 2e-06 | 3.08e-05 ± 2e-06 | 3.14e-05 ± 2e-06 | 1.231 ± 0.059 | 1.003 ± 0.003 |
+| 1 | 12 | 1.36e-05 ± 6e-07 | 1.64e-05 ± 9e-07 | 1.65e-05 ± 9e-07 | 1.65e-05 ± 9e-07 | 1.67e-05 ± 9e-07 | 1.211 ± 0.051 | 1.005 ± 0.001 |
+| 4 | 4 | 2.87e-06 ± 2e-07 | 3.30e-06 ± 2e-07 | 3.29e-06 ± 2e-07 | 3.30e-06 ± 2e-07 | 3.34e-06 ± 2e-07 | 1.147 ± 0.063 | 1.002 ± 0.001 |
+| 4 | 12 | 1.59e-06 ± 1e-07 | 1.76e-06 ± 9e-08 | 1.76e-06 ± 9e-08 | 1.77e-06 ± 9e-08 | 1.79e-06 ± 9e-08 | 1.111 ± 0.057 | 1.003 ± 0.001 |
+| 10 | 4 | 8.17e-07 ± 4e-08 | 1.00e-06 ± 6e-08 | 1.01e-06 ± 6e-08 | 1.01e-06 ± 6e-08 | 1.03e-06 ± 6e-08 | 1.229 ± 0.047 | 1.004 ± 0.001 |
+| 10 | 12 | 4.19e-07 ± 3e-08 | 5.24e-07 ± 3e-08 | 5.25e-07 ± 3e-08 | 5.27e-07 ± 3e-08 | 5.34e-07 ± 3e-08 | 1.251 ± 0.060 | 1.004 ± 0.001 |
+
+
 ## Check variant: CSB at 5·fs (continuous-time model)
 
 CSB on |r|² sampled at 5·fs = 20 MHz (P = 100, same T_obs), paired with the first trials of set "u" (same a_true and waveform). Noise models (P_n = the fs stream's noise power, the repo's SNR = σ_D²/P_n):
 
-- **physical, in-band SNR (main)**: white noise at 5·fs, ideal low-pass to the signal's 99 % band |f| ≤ 1.1·fs, scaled to in-band power P_n (in-band SNR = the repo's SNR). Its PSD is 1/2.2 of the fs stream's (−3.4 dB), which by itself favours 5·fs.
-- **physical, same PSD**: the same filtered noise, unscaled: PSD equal to the fs stream's (in-band power 2.2·P_n). Separates the aliasing effect from the noise density.
+- **filtered to ±1.1·fs, same PSD (the fair comparison)**: white noise at 5·fs, ideal low-pass to the signal's 99 % band |f| ≤ 1.1·fs, with the fs stream's noise density (in-band power 2.2·P_n). Equal noise density: isolates the effect of sampling the signal at fs.
+- **filtered to ±1.1·fs, in-band SNR = repo SNR**: the same filtered noise scaled to in-band power P_n. This **lowers the noise density by 10·log10(2.2) = 3.4 dB** against the fs stream, so its gain is mostly that lower density, **not an aliasing effect**.
 - **band-limited ±fs/2 (optimistic bound)**: the fs trial's own noise realisation, ideally interpolated to 5·fs; only the sampling of the signal differs.
 - **wideband ±2.5·fs (pessimistic bound)**: white noise of the fs stream's PSD over the full 5·fs band (no receiver filter).
 
@@ -299,51 +319,53 @@ Difference = 5·fs − fs; SE by paired bootstrap.
 
 | M | SNR | noise | estimator | trials | RMSE fs | RMSE 5·fs | difference ± SE | outliers fs / 5·fs | flag |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 4 | **physical, in-band SNR (main)** | CSB-2D centre | 300 | 2.477e-05 | 1.788e-05 | -6.89e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | **physical, in-band SNR (main)** | CSB-2D start | 300 | 2.486e-05 | 1.808e-05 | -6.78e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | **physical, in-band SNR (main)** | CSB-1D | 300 | 2.477e-05 | 1.787e-05 | -6.90e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | physical, same PSD | CSB-2D centre | 300 | 2.477e-05 | 2.748e-05 | +2.71e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
-| 1 | 4 | physical, same PSD | CSB-2D start | 300 | 2.486e-05 | 2.751e-05 | +2.65e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
-| 1 | 4 | physical, same PSD | CSB-1D | 300 | 2.477e-05 | 2.748e-05 | +2.71e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
-| 1 | 4 | band-limited ±fs/2 (optimistic) | CSB-2D centre | 300 | 2.477e-05 | 1.924e-05 | -5.53e-06 ± 7.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | band-limited ±fs/2 (optimistic) | CSB-2D start | 300 | 2.486e-05 | 1.945e-05 | -5.41e-06 ± 8.0e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | band-limited ±fs/2 (optimistic) | CSB-1D | 300 | 2.477e-05 | 1.924e-05 | -5.53e-06 ± 7.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | wideband ±2.5·fs (pessimistic) | CSB-2D centre | 300 | 2.477e-05 | 3.904e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | wideband ±2.5·fs (pessimistic) | CSB-2D start | 300 | 2.486e-05 | 3.911e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 4 | wideband ±2.5·fs (pessimistic) | CSB-1D | 300 | 2.477e-05 | 3.904e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | **physical, in-band SNR (main)** | CSB-2D centre | 300 | 1.375e-05 | 1.219e-05 | -1.56e-06 ± 4.5e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | **physical, in-band SNR (main)** | CSB-2D start | 300 | 1.399e-05 | 1.231e-05 | -1.69e-06 ± 4.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | **physical, in-band SNR (main)** | CSB-1D | 300 | 1.375e-05 | 1.219e-05 | -1.56e-06 ± 4.5e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | physical, same PSD | CSB-2D centre | 300 | 1.375e-05 | 1.338e-05 | -3.71e-07 ± 5.3e-07 | 0.000 / 0.000 |  |
-| 1 | 12 | physical, same PSD | CSB-2D start | 300 | 1.399e-05 | 1.363e-05 | -3.66e-07 ± 5.4e-07 | 0.000 / 0.000 |  |
-| 1 | 12 | physical, same PSD | CSB-1D | 300 | 1.375e-05 | 1.337e-05 | -3.81e-07 ± 5.3e-07 | 0.000 / 0.000 |  |
-| 1 | 12 | band-limited ±fs/2 (optimistic) | CSB-2D centre | 300 | 1.375e-05 | 1.179e-05 | -1.96e-06 ± 3.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | band-limited ±fs/2 (optimistic) | CSB-2D start | 300 | 1.399e-05 | 1.204e-05 | -1.95e-06 ± 3.8e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | band-limited ±fs/2 (optimistic) | CSB-1D | 300 | 1.375e-05 | 1.178e-05 | -1.96e-06 ± 3.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 1 | 12 | wideband ±2.5·fs (pessimistic) | CSB-2D centre | 300 | 1.375e-05 | 1.462e-05 | +8.73e-07 ± 6.4e-07 | 0.000 / 0.000 | RMSE > 1 SE |
-| 1 | 12 | wideband ±2.5·fs (pessimistic) | CSB-2D start | 300 | 1.399e-05 | 1.477e-05 | +7.76e-07 ± 6.6e-07 | 0.000 / 0.000 | RMSE > 1 SE |
-| 1 | 12 | wideband ±2.5·fs (pessimistic) | CSB-1D | 300 | 1.375e-05 | 1.462e-05 | +8.71e-07 ± 6.4e-07 | 0.000 / 0.000 | RMSE > 1 SE |
-| 10 | 4 | **physical, in-band SNR (main)** | CSB-2D centre | 150 | 8.167e-07 | 5.135e-07 | -3.03e-07 ± 5.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | **physical, in-band SNR (main)** | CSB-2D start | 150 | 2.674e-06 | 2.150e-06 | -5.23e-07 ± 1.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | **physical, in-band SNR (main)** | CSB-1D | 150 | 8.173e-07 | 5.131e-07 | -3.04e-07 ± 5.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | physical, same PSD | CSB-2D centre | 150 | 8.167e-07 | 8.385e-07 | +2.19e-08 ± 6.5e-08 | 0.000 / 0.000 |  |
-| 10 | 4 | physical, same PSD | CSB-2D start | 150 | 2.674e-06 | 3.563e-06 | +8.89e-07 ± 2.7e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | physical, same PSD | CSB-1D | 150 | 8.173e-07 | 8.380e-07 | +2.07e-08 ± 6.5e-08 | 0.000 / 0.000 |  |
-| 10 | 4 | band-limited ±fs/2 (optimistic) | CSB-2D centre | 150 | 8.167e-07 | 6.494e-07 | -1.67e-07 ± 3.2e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | band-limited ±fs/2 (optimistic) | CSB-2D start | 150 | 2.674e-06 | 2.450e-06 | -2.24e-07 ± 1.2e-07 | 0.000 / 0.000 | RMSE > 1 SE |
-| 10 | 4 | band-limited ±fs/2 (optimistic) | CSB-1D | 150 | 8.173e-07 | 6.491e-07 | -1.68e-07 ± 3.2e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | wideband ±2.5·fs (pessimistic) | CSB-2D centre | 150 | 8.167e-07 | 1.086e-06 | +2.70e-07 ± 7.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | wideband ±2.5·fs (pessimistic) | CSB-2D start | 150 | 2.674e-06 | 4.521e-06 | +1.85e-06 ± 2.8e-07 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 4 | wideband ±2.5·fs (pessimistic) | CSB-1D | 150 | 8.173e-07 | 1.089e-06 | +2.72e-07 ± 7.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | **physical, in-band SNR (main)** | CSB-2D centre | 150 | 4.191e-07 | 3.300e-07 | -8.91e-08 ± 2.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | **physical, in-band SNR (main)** | CSB-2D start | 150 | 1.662e-06 | 1.367e-06 | -2.95e-07 ± 7.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | **physical, in-band SNR (main)** | CSB-1D | 150 | 4.191e-07 | 3.299e-07 | -8.93e-08 ± 2.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | physical, same PSD | CSB-2D centre | 150 | 4.191e-07 | 3.640e-07 | -5.51e-08 ± 2.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | physical, same PSD | CSB-2D start | 150 | 1.662e-06 | 1.507e-06 | -1.55e-07 ± 9.0e-08 | 0.000 / 0.000 | RMSE > 1 SE |
-| 10 | 12 | physical, same PSD | CSB-1D | 150 | 4.191e-07 | 3.638e-07 | -5.53e-08 ± 2.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | band-limited ±fs/2 (optimistic) | CSB-2D centre | 150 | 4.191e-07 | 3.513e-07 | -6.78e-08 ± 1.5e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | band-limited ±fs/2 (optimistic) | CSB-2D start | 150 | 1.662e-06 | 1.437e-06 | -2.25e-07 ± 6.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | band-limited ±fs/2 (optimistic) | CSB-1D | 150 | 4.191e-07 | 3.510e-07 | -6.81e-08 ± 1.5e-08 | 0.000 / 0.000 | RMSE > 2 SE |
-| 10 | 12 | wideband ±2.5·fs (pessimistic) | CSB-2D centre | 150 | 4.191e-07 | 4.089e-07 | -1.02e-08 ± 2.9e-08 | 0.000 / 0.000 |  |
-| 10 | 12 | wideband ±2.5·fs (pessimistic) | CSB-2D start | 150 | 1.662e-06 | 1.602e-06 | -5.94e-08 ± 9.6e-08 | 0.000 / 0.000 |  |
-| 10 | 12 | wideband ±2.5·fs (pessimistic) | CSB-1D | 150 | 4.191e-07 | 4.090e-07 | -1.01e-08 ± 2.9e-08 | 0.000 / 0.000 |  |
+| 1 | 4 | **±1.1·fs, same PSD (fair)** | CSB-2D centre | 300 | 2.477e-05 | 2.748e-05 | +2.71e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
+| 1 | 4 | **±1.1·fs, same PSD (fair)** | CSB-2D start | 300 | 2.486e-05 | 2.751e-05 | +2.65e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
+| 1 | 4 | **±1.1·fs, same PSD (fair)** | CSB-1D | 300 | 2.477e-05 | 2.748e-05 | +2.71e-06 ± 1.5e-06 | 0.000 / 0.000 | RMSE > 1 SE |
+| 1 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D centre | 300 | 2.477e-05 | 1.788e-05 | -6.89e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D start | 300 | 2.486e-05 | 1.808e-05 | -6.78e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-1D | 300 | 2.477e-05 | 1.787e-05 | -6.90e-06 ± 1.2e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-2D centre | 300 | 2.477e-05 | 1.924e-05 | -5.53e-06 ± 7.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-2D start | 300 | 2.486e-05 | 1.945e-05 | -5.41e-06 ± 8.0e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-1D | 300 | 2.477e-05 | 1.924e-05 | -5.53e-06 ± 7.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-2D centre | 300 | 2.477e-05 | 3.904e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-2D start | 300 | 2.486e-05 | 3.911e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-1D | 300 | 2.477e-05 | 3.904e-05 | +1.43e-05 ± 1.9e-06 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | **±1.1·fs, same PSD (fair)** | CSB-2D centre | 300 | 1.375e-05 | 1.338e-05 | -3.71e-07 ± 5.3e-07 | 0.000 / 0.000 |  |
+| 1 | 12 | **±1.1·fs, same PSD (fair)** | CSB-2D start | 300 | 1.399e-05 | 1.363e-05 | -3.66e-07 ± 5.4e-07 | 0.000 / 0.000 |  |
+| 1 | 12 | **±1.1·fs, same PSD (fair)** | CSB-1D | 300 | 1.375e-05 | 1.337e-05 | -3.81e-07 ± 5.3e-07 | 0.000 / 0.000 |  |
+| 1 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D centre | 300 | 1.375e-05 | 1.219e-05 | -1.56e-06 ± 4.5e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D start | 300 | 1.399e-05 | 1.231e-05 | -1.69e-06 ± 4.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-1D | 300 | 1.375e-05 | 1.219e-05 | -1.56e-06 ± 4.5e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-2D centre | 300 | 1.375e-05 | 1.179e-05 | -1.96e-06 ± 3.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-2D start | 300 | 1.399e-05 | 1.204e-05 | -1.95e-06 ± 3.8e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-1D | 300 | 1.375e-05 | 1.178e-05 | -1.96e-06 ± 3.6e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 1 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-2D centre | 300 | 1.375e-05 | 1.462e-05 | +8.73e-07 ± 6.4e-07 | 0.000 / 0.000 | RMSE > 1 SE |
+| 1 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-2D start | 300 | 1.399e-05 | 1.477e-05 | +7.76e-07 ± 6.6e-07 | 0.000 / 0.000 | RMSE > 1 SE |
+| 1 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-1D | 300 | 1.375e-05 | 1.462e-05 | +8.71e-07 ± 6.4e-07 | 0.000 / 0.000 | RMSE > 1 SE |
+| 10 | 4 | **±1.1·fs, same PSD (fair)** | CSB-2D centre | 150 | 8.167e-07 | 8.385e-07 | +2.19e-08 ± 6.5e-08 | 0.000 / 0.000 |  |
+| 10 | 4 | **±1.1·fs, same PSD (fair)** | CSB-2D start | 150 | 2.674e-06 | 3.563e-06 | +8.89e-07 ± 2.7e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | **±1.1·fs, same PSD (fair)** | CSB-1D | 150 | 8.173e-07 | 8.380e-07 | +2.07e-08 ± 6.5e-08 | 0.000 / 0.000 |  |
+| 10 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D centre | 150 | 8.167e-07 | 5.135e-07 | -3.03e-07 ± 5.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D start | 150 | 2.674e-06 | 2.150e-06 | -5.23e-07 ± 1.9e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-1D | 150 | 8.173e-07 | 5.131e-07 | -3.04e-07 ± 5.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-2D centre | 150 | 8.167e-07 | 6.494e-07 | -1.67e-07 ± 3.2e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-2D start | 150 | 2.674e-06 | 2.450e-06 | -2.24e-07 ± 1.2e-07 | 0.000 / 0.000 | RMSE > 1 SE |
+| 10 | 4 | band-limited ±fs/2 (optimistic bound) | CSB-1D | 150 | 8.173e-07 | 6.491e-07 | -1.68e-07 ± 3.2e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-2D centre | 150 | 8.167e-07 | 1.086e-06 | +2.70e-07 ± 7.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-2D start | 150 | 2.674e-06 | 4.521e-06 | +1.85e-06 ± 2.8e-07 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 4 | wideband ±2.5·fs (pessimistic bound) | CSB-1D | 150 | 8.173e-07 | 1.089e-06 | +2.72e-07 ± 7.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | **±1.1·fs, same PSD (fair)** | CSB-2D centre | 150 | 4.191e-07 | 3.640e-07 | -5.51e-08 ± 2.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | **±1.1·fs, same PSD (fair)** | CSB-2D start | 150 | 1.662e-06 | 1.507e-06 | -1.55e-07 ± 9.0e-08 | 0.000 / 0.000 | RMSE > 1 SE |
+| 10 | 12 | **±1.1·fs, same PSD (fair)** | CSB-1D | 150 | 4.191e-07 | 3.638e-07 | -5.53e-08 ± 2.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D centre | 150 | 4.191e-07 | 3.300e-07 | -8.91e-08 ± 2.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-2D start | 150 | 1.662e-06 | 1.367e-06 | -2.95e-07 ± 7.7e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | ±1.1·fs, in-band SNR = repo SNR (−3.4 dB density) | CSB-1D | 150 | 4.191e-07 | 3.299e-07 | -8.93e-08 ± 2.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-2D centre | 150 | 4.191e-07 | 3.513e-07 | -6.78e-08 ± 1.5e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-2D start | 150 | 1.662e-06 | 1.437e-06 | -2.25e-07 ± 6.3e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | band-limited ±fs/2 (optimistic bound) | CSB-1D | 150 | 4.191e-07 | 3.510e-07 | -6.81e-08 ± 1.5e-08 | 0.000 / 0.000 | RMSE > 2 SE |
+| 10 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-2D centre | 150 | 4.191e-07 | 4.089e-07 | -1.02e-08 ± 2.9e-08 | 0.000 / 0.000 |  |
+| 10 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-2D start | 150 | 1.662e-06 | 1.602e-06 | -5.94e-08 ± 9.6e-08 | 0.000 / 0.000 |  |
+| 10 | 12 | wideband ±2.5·fs (pessimistic bound) | CSB-1D | 150 | 4.191e-07 | 4.090e-07 | -1.01e-08 ± 2.9e-08 | 0.000 / 0.000 |  |
+
+**Reading (decision: keep the fs stream for both methods).** At equal noise density (±1.1·fs, same PSD) sampling at fs costs CSB nothing significant at the WP (M = 1: +11 %, 1.8 SE; M = 10: +3 %, n.s.), and up to ~13 % at 12 dB, M = 10 (2 SE): a higher data-pattern floor from the folded harmonics. The 28–37 % gain of the "in-band SNR = repo SNR" model at the WP comes from its 3.4 dB lower noise density, not from aliasing. The band-limited and wideband models bound the effect (optimistic / pessimistic). The underlying mismatch (the OCDM model occupies ~2.2·fs while the repo SNR counts the noise in fs) affects the loop and CSB alike; open item in `ocdm_doppler/CLAUDE.md`.

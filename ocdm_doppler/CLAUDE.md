@@ -503,6 +503,16 @@ mean-power pattern fold onto it; with Doppler they land at mu1 − 1 = −19a,
 model now; Step 9 uses the fs stream for CSB (same input as the loop) with a
 labelled 5·fs check variant.
 
+Step 9 5·fs check (`results/csb_static.md`): at equal noise density
+(filtered to ±1.1·fs, same PSD) the fs stream costs CSB nothing significant
+at the WP and up to ~13 % at 12 dB, M = 10 (higher data-pattern floor).
+With the in-band noise power set to P_n instead, CSB gains 28–37 % at the
+WP, but that is the 3.4 dB lower noise density, not aliasing. **Underlying
+issue:** our continuous-time OCDM occupies ~2.2·fs, so the repo SNR
+definition (σ_D²/P_n, noise counted in a band of fs) and the signal band do
+not match. It affects all results (loop and CSB) equally. Yogev: keep the fs
+stream for both methods; to be raised with the advisor, not changed now.
+
 ### Open item (Step 9 Part B, Dec 2026): the loop is 5–12 % above its prediction
 
 The specified loop (N_c = 24000, N_seg = 2048, first order, g = 2/(1 + M),

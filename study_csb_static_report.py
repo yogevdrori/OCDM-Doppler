@@ -44,10 +44,10 @@ FIG = Path(__file__).parent / "figures"
 W_SKIP = 25                       # specified loop: blocks dropped per run
 NB = 2000                         # bootstrap resamples
 # OS noise models in the raw files' order, and the order in the report
-NOISE_OS = ("band-limited ±fs/2 (optimistic)", "wideband ±2.5·fs "
-            "(pessimistic)", "**physical, in-band SNR (main)**",
-            "physical, same PSD")
-NOISE_ORDER = (2, 3, 0, 1)
+NOISE_OS = ("band-limited ±fs/2 (optimistic bound)", "wideband ±2.5·fs "
+            "(pessimistic bound)", "±1.1·fs, in-band SNR = repo SNR "
+            "(−3.4 dB density)", "**±1.1·fs, same PSD (fair)**")
+NOISE_ORDER = (3, 2, 0, 1)
 CSB_COLS = ("start", "centre", "d1", "mu2", "it2", "cap2", "it1", "cap1")
 SNR_LBL = lambda s: "∞" if np.isinf(s) else f"{s:g}"      # noqa: E731
 
@@ -423,19 +423,80 @@ def main():
           + " / ".join(f"{x:.2e}" for x in r) + " |")
     w("")
 
+    # ---- 1 s reference ------------------------------------------------------
+    s1 = sorted(raw.glob("S1_*.npz"), key=lambda f: int(f.stem.split("_")[1]))
+    s2 = sorted(raw.glob("S2_*.npz"))
+    if s1 or s2:
+        T1 = N_1S / FS
+        h1 = P / N_1S
+        w(f"## Reference: T_obs = 1 s (Socheleau's window, N = {N_1S})\n")
+    if s1:
+        d = [np.load(f) for f in s1]
+        a1 = np.array([float(x["a"][0]) for x in d])
+        r1 = np.stack([x["res"][0] for x in d])          # trial, snr, 3
+        w(f"CSB-1D (our restriction), {len(d)} independent trials, a_true ~ "
+          "U[−a_max, a_max]. Outlier: |error| > Ts/T_obs = "
+          f"{h1:.0e}.\n")
+        w("| SNR | CSB-1D RMSE | bias | outliers | eq. (24) | BB iterations "
+          "(mean / max) |\n|---|---|---|---|---|---|")
+        for s, snr in enumerate(SNRS):
+            e = r1[:, s, 0]
+            b = e.mean()
+            w(f"| {SNR_LBL(snr)} | {fmt(*boot_rmse(e))} | {b:+.1e} | "
+              f"{np.mean(np.abs(e) > h1):.3f} | "
+              f"{fmt(*eq24(e, np.zeros_like(e), a1, T1))} | "
+              f"{r1[:, s, 1].mean():.1f} / {r1[:, s, 1].max():.0f} |")
+        w("")
+    if s2:
+        d = [np.load(f) for f in s2]
+        w("CSB-2D (as published, mu1 and mu2 searched on the full 1 s grid: "
+          "8001 × 267 points), 10 independent trials per SNR (cost: ~350 s "
+          "per estimate).\n")
+        w("| SNR | trials | RMSE centre | RMSE start (as published) | "
+          "eq. (24) | mean \\|mu2_hat\\| | BB iterations (mean / max) | at "
+          "cap |\n|---|---|---|---|---|---|---|---|")
+        for snr in SNRS_OS:
+            x = [z for z in d if float(z["snr"]) == snr]
+            if not x:
+                continue
+            ce = np.array([float(z["centre"]) for z in x])
+            st = np.array([float(z["start"]) for z in x])
+            m2 = np.array([float(z["mu2"]) for z in x])
+            aa = np.array([float(z["a"]) for z in x])
+            it = np.array([float(z["it"]) for z in x])
+            cap = np.array([bool(z["cap"]) for z in x])
+            w(f"| {snr:g} | {len(x)} | {fmt(*boot_rmse(ce))} | "
+              f"{fmt(*boot_rmse(st))} | {fmt(*eq24(st, m2, aa, T1))} | "
+              f"{np.mean(np.abs(m2)):.1e} | {it.mean():.1f} / "
+              f"{it.max():.0f} | {cap.mean():.2f} |")
+        w("")
+
+    # ---- refinement diagnostic ----------------------------------------------
+    dg = RES / q / "csb_diag_refinement.md"
+    if dg.exists():
+        w("## Diagnostic: where the one-block refinement loses against "
+          "CSB-1D\n")
+        w("From `diag_csb_refinement.py` (`results/csb_diag_refinement.md`)"
+          ":\n")
+        lines = dg.read_text(encoding="utf-8").split("\n")
+        k = next(i for i, ln in enumerate(lines) if ln.startswith("| M | N_seg"))
+        out.extend(ln for ln in lines[k:] if not ln.startswith("Run time"))
+
     # ---- 5 fs check ---------------------------------------------------------
     w("## Check variant: CSB at 5·fs (continuous-time model)\n")
     w("CSB on |r|² sampled at 5·fs = 20 MHz (P = 100, same T_obs), paired "
       "with the first trials of set \"u\" (same a_true and waveform). Noise "
       "models (P_n = the fs stream's noise power, the repo's SNR = "
       "σ_D²/P_n):\n")
-    w("- **physical, in-band SNR (main)**: white noise at 5·fs, ideal "
-      "low-pass to the signal's 99 % band |f| ≤ 1.1·fs, scaled to in-band "
-      "power P_n (in-band SNR = the repo's SNR). Its PSD is 1/2.2 of the "
-      "fs stream's (−3.4 dB), which by itself favours 5·fs.")
-    w("- **physical, same PSD**: the same filtered noise, unscaled: PSD "
-      "equal to the fs stream's (in-band power 2.2·P_n). Separates the "
-      "aliasing effect from the noise density.")
+    w("- **filtered to ±1.1·fs, same PSD (the fair comparison)**: white "
+      "noise at 5·fs, ideal low-pass to the signal's 99 % band "
+      "|f| ≤ 1.1·fs, with the fs stream's noise density (in-band power "
+      "2.2·P_n). Equal noise density: isolates the effect of sampling "
+      "the signal at fs.")
+    w("- **filtered to ±1.1·fs, in-band SNR = repo SNR**: the same "
+      "filtered noise scaled to in-band power P_n. This **lowers the noise "
+      "density by 10·log10(2.2) = 3.4 dB** against the fs stream, so its "
+      "gain is mostly that lower density, **not an aliasing effect**.")
     w("- **band-limited ±fs/2 (optimistic bound)**: the fs trial's own "
       "noise realisation, ideally interpolated to 5·fs; only the sampling "
       "of the signal differs.")
@@ -482,11 +543,23 @@ def main():
                       f"{math.sqrt(np.mean(eo ** 2)):.3e} | {d:+.2e} ± "
                       f"{se:.1e} | {of:.3f} / {oo:.3f} | {flag} |")
     w("")
+    w("**Reading (decision: keep the fs stream for both methods).** At equal "
+      "noise density (±1.1·fs, same PSD) sampling at fs costs CSB nothing "
+      "significant at the WP (M = 1: +11 %, 1.8 SE; M = 10: +3 %, "
+      "n.s.), and up to ~13 % at 12 dB, M = 10 (2 SE): a higher "
+      "data-pattern floor from the folded harmonics. The 28–37 % gain of "
+      "the \"in-band SNR = repo SNR\" model at the WP comes from its 3.4 dB "
+      "lower noise density, not from aliasing. The band-limited and "
+      "wideband models bound the effect (optimistic / pessimistic). The "
+      "underlying mismatch (the OCDM model occupies ~2.2·fs while the repo "
+      "SNR counts the noise in fs) affects the loop and CSB alike; open "
+      "item in `ocdm_doppler/CLAUDE.md`.\n")
     (RES / q).mkdir(exist_ok=True)
     name = RES / q / "csb_static.md"
     name.write_text("\n".join(out), encoding="utf-8")
     print(f"wrote {name}")
-    print("5 fs check flags:", [f for f in flags if f[-1]] or "none")
+    print(f"5 fs check: {sum(1 for f in flags if f[-1])} of {len(flags)} "
+          "rows flagged")
 
 
 if __name__ == "__main__":
