@@ -1,0 +1,475 @@
+"""
+Step 9, Part B report: reads results/csb_raw/ (study_csb_static.py --part B)
+and results/csb_kd*.json -> results/csb_static.md, figures/fig_csb_*.png.
+
+Definitions
+  error        a_hat - a_true; CSB-2D centre: mu1 + mu2 T_obs - 1 - a_true
+               (Doppler at the window centre, main CSB-2D curve); CSB-2D
+               start: mu1 - 1 - a_true (as published).
+  RMSE, SE     CSB and coherent loop: independent trials, bootstrap SE;
+               specified loop: per-run mean square error over the retained
+               blocks (runs >= 18 loop time constants), bootstrap over the
+               independent runs.
+  outlier      CSB: |error| > Ts/T_obs = P/L (first null of the main lobe);
+               loops: |error| > 0.5 P/N_seg (the S-curve extrema are at
+               +-0.75 P/N_seg), reported as "out of lock".
+  eq. (24)     Socheleau's normalised RMSE of the warp psi(t) = mu1 t + mu2
+               t^2 over [0, T_obs], sums over trials:
+               sqrt(sum int (psi_hat - psi)^2 / sum int psi^2); for the
+               loops and CSB-1D psi_hat = (1 + a_hat) t; "dummy" psi_hat = t.
+  5 fs check   paired with the fs trials (same a_true and waveform, own
+               noise): difference of RMSE and outlier rate, paired bootstrap
+               SE; flagged if |difference| > 1 SE... and 2 SE (both shown).
+
+Usage: .venv\\Scripts\\python.exe study_csb_static_report.py [--quick]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from study_csb_static import (MS, N_C, P, FS, WP, SNRS, SNRS_OS, A_SMALL,
+                              N_1S, nsegs)
+
+RES = Path(__file__).parent / "results"
+FIG = Path(__file__).parent / "figures"
+W_SKIP = 25                       # specified loop: blocks dropped per run
+NB = 2000                         # bootstrap resamples
+CSB_COLS = ("start", "centre", "d1", "mu2", "it2", "cap2", "it1", "cap1")
+SNR_LBL = lambda s: "∞" if np.isinf(s) else f"{s:g}"      # noqa: E731
+
+
+def rng():
+    return np.random.default_rng(2024)
+
+
+def boot_rmse(err, n=NB):
+    err = np.asarray(err, dtype=float)
+    r = math.sqrt(np.mean(err ** 2))
+    idx = rng().integers(0, err.size, (n, err.size))
+    return r, float(np.std(np.sqrt(np.mean(err[idx] ** 2, axis=1))))
+
+
+def boot_rmse_runs(mse_runs, n=NB):
+    m = np.asarray(mse_runs, dtype=float)
+    idx = rng().integers(0, m.size, (n, m.size))
+    return (math.sqrt(m.mean()),
+            float(np.std(np.sqrt(m[idx].mean(axis=1)))))
+
+
+def eq24(d1, mu2, a, T, n=NB):
+    """Socheleau eq. (24): d1 = mu1_hat - mu1 (errors), mu2 = mu2_hat
+    (true mu2 = 0); bootstrap SE over trials."""
+    num = d1 ** 2 * T ** 3 / 3 + d1 * mu2 * T ** 4 / 2 + mu2 ** 2 * T ** 5 / 5
+    den = (1 + a) ** 2 * T ** 3 / 3
+    v = math.sqrt(num.sum() / den.sum())
+    idx = rng().integers(0, a.size, (n, a.size))
+    bs = np.sqrt(num[idx].sum(1) / den[idx].sum(1))
+    return v, float(np.std(bs))
+
+
+def fmt(r, se):
+    return f"{r:.2e} ± {se:.1e}"
+
+
+# ---------------------------------------------------------------------------
+def load_T(raw, M, ar):
+    fs = sorted(raw.glob(f"T_M{M}_{ar}_*.npz"),
+                key=lambda f: int(f.stem.split("_")[-1]))
+    if not fs:
+        return None
+    ds = [np.load(f) for f in fs]
+    out = {k: np.concatenate([d[k] for d in ds]) for k in
+           ("a", "seed", "csb", "e0", "one", "loop")}
+    out["nsegs"] = ds[0]["nsegs"]
+    return out
+
+
+def load_L(raw, ar):
+    fs = sorted(raw.glob(f"L_{ar}_*.npz"),
+                key=lambda f: int(f.stem.split("_")[-1]))
+    if not fs:
+        return None
+    ds = [np.load(f) for f in fs]
+    return dict(a=np.array([float(d["a"]) for d in ds]),
+                err=np.stack([d["err"][:, :, min(W_SKIP, d["err"].shape[-1]
+                                                  // 2):] for d in ds]))
+
+
+def load_OS(raw, M):
+    fs = sorted(raw.glob(f"OS_M{M}_*.npz"),
+                key=lambda f: int(f.stem.split("_")[-1]))
+    if not fs:
+        return None
+    ds = [np.load(f) for f in fs]
+    return dict(a=np.concatenate([d["a"] for d in ds]),
+                res=np.concatenate([d["res"] for d in ds]))
+
+
+# ---------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--quick", action="store_true")
+    args = ap.parse_args()
+    q = "quick/" if args.quick else ""
+    raw = RES / q / "csb_raw"
+    FIG.mkdir(exist_ok=True)
+    fq = "quick_" if args.quick else ""
+    kd = json.load(open(RES / q / "csb_kd0.json"))
+    sc = json.load(open(RES / q / "csb_kd_scurves.json"))
+    T_ = {(M, ar): load_T(raw, M, ar) for M in MS for ar in ("u", "s")}
+    L_ = {ar: load_L(raw, ar) for ar in ("u", "s")}
+    OS = {M: load_OS(raw, M) for M in (1, 10)}
+    out = []
+    w = out.append
+    ns_ = len(SNRS)
+    iw = SNRS.index(WP)
+
+    w("# Step 9: Socheleau's CSB estimator vs the loop, static Doppler\n")
+    w("Generated by `study_csb_static.py` (runs) and "
+      "`study_csb_static_report.py`" + (" --quick" if args.quick else "")
+      + ". Part A checks: `results/csb_partA.md`.\n")
+    w("## Setup\n")
+    w(f"OCDM (N = 16 chirps + 4-zero guard, P = N_sym = {P}), fs = 4 MHz, "
+      f"single path, the repo's SNR definition, WP = {WP:g} dB. a_true "
+      f"constant per trial, drawn uniformly in |a| <= 6.67e-3 (set \"u\"); "
+      f"a second set with |a| < {A_SMALL:g} (set \"s\", where the folded "
+      f"harmonics of the fs stream fall inside the CSB search region). "
+      f"T_obs = L = M·N_c, N_c = {N_C} (6 ms).\n")
+    w("Methods:\n")
+    w("- **CSB-2D (centre)**: Socheleau's estimator, (mu1, mu2) searched; "
+      "Doppler reported at the window centre, mu1 + mu2·T_obs − 1. Main "
+      "CSB-2D curve.")
+    w("- **CSB-2D (start, as published)**: the same fit, mu1 − 1 (Doppler at "
+      "the window start).")
+    w("- **CSB-1D**: mu2 = 0 fixed. *Our restriction* (static Doppler "
+      "known), not Socheleau's method.")
+    w("- **Loop (specified)**: N_c = 24000, N_seg = 2048, DC-removed "
+      "detector Δ = {0}, first order, g = 2/(1 + M), started at a_true; "
+      f"{W_SKIP} blocks dropped, then steady state.")
+    w("- **One-block refinement (\"coherent\" loop, g = 1)**: block length "
+      "N_c = L, N_seg ∈ {2048, 4096, …} up to the largest power of 2 below "
+      "L/2 (the detector's limit). With g = 1 the estimate after a block is "
+      "the previous estimate plus e/K_d0 of that block alone: a **one-block "
+      "refinement of the previous estimate, not a loop with long memory**. "
+      "Measured on two blocks: from a_true (block 0, gives σ_e/K_d) and "
+      "from the block-0 estimate (block 1, the reported RMSE). CSB uses "
+      "the same block-1 samples and noise.\n")
+    w("Outliers: CSB |error| > Ts/T_obs = P/L (first null of the main lobe); "
+      "loops |error| > 0.5·P/N_seg (\"out of lock\"; S-curve extrema at "
+      "±0.75·P/N_seg). SE: bootstrap over independent trials (CSB, "
+      "refinement) or independent runs (specified loop, each run "
+      f"{100} retained blocks ≥ 18 time constants).\n")
+
+    # ---- detector check for the refinement -------------------------------
+    w("## Detector at large N_seg (noiseless, open loop)\n")
+    w("K_d0 from â = a ± 0.02·P/N_seg (20 blocks of length L); S-curve over "
+      "±1.5·P/N_seg (61 offsets, 4 blocks); central zero crossing and the "
+      "extrema in units of P/N_seg.\n")
+    w("| L | N_seg | K_d0 measured ± SE | 2(4−π)N_seg/P | ratio | zero "
+      "crossing | extrema |\n|---|---|---|---|---|---|---|")
+    for r in sc:
+        o = np.array(r["offs"]) * r["ns"] / P
+        S = np.array(r["S"])
+        Ka = 2 * (4 - math.pi) * r["ns"] / P
+        k = np.flatnonzero(np.diff(np.sign(S)) != 0)
+        k = k[np.argmin(np.abs(o[k]))]
+        zc = o[k] - S[k] * (o[k + 1] - o[k]) / (S[k + 1] - S[k])
+        w(f"| {r['L']} | {r['ns']} | {r['K']:.1f} ± {r['K_se']:.1f} | "
+          f"{Ka:.1f} | {r['K'] / Ka:.4f} | {zc:+.4f} | "
+          f"{o[np.argmax(S)]:+.2f} / {o[np.argmin(S)]:+.2f} |")
+    w("\nAll configurations work: the S-curve has the same shape in units "
+      "of P/N_seg and K_d0 follows the analytic value. The limit is "
+      "N_seg < L/2 (the autocorrelated CAF needs L − N_seg + 1 > N_lag = "
+      "N_seg).\n")
+    fig, ax = plt.subplots(figsize=(6.5, 3.6))
+    for r in sc:
+        if r["ns"] in (2048, max(nsegs(r["L"]))):
+            ax.plot(np.array(r["offs"]) * r["ns"] / P, r["S"], lw=1,
+                    label=f"L = {r['L']}, N_seg = {r['ns']}")
+    ax.axhline(0, color="gray", lw=0.6)
+    ax.set_xlabel("(â − a) / (P/N_seg)")
+    ax.set_ylabel("S (noiseless)")
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(FIG / f"fig_csb_{fq}scurves.png", dpi=120)
+    plt.close(fig)
+    w(f"![S-curves](../figures/fig_csb_{fq}scurves.png)\n")
+
+    # ---- per-M tables -----------------------------------------------------
+    # loop prediction from the M = 1 refinement at N_seg = 2048 (block 0)
+    t1 = T_[1, "u"]
+    i2048 = list(t1["nsegs"]).index(2048)
+    sek = [boot_rmse(t1["one"][:, s, i2048]) for s in range(ns_)]
+    curves = {}
+    w("## RMSE vs SNR\n")
+    w("σ_e/K_d of the specified detector (N_c = 24000, N_seg = 2048) is "
+      "measured on the M = 1 block-0 updates (from a_true); the loop "
+      "prediction is (σ_e/K_d)·√(g/(2 − g)). The prediction applies to "
+      "the specified loop only.\n")
+    Lu = L_["u"]
+    for mi, M in enumerate(MS):
+        t = T_[M, "u"]
+        L = M * N_C
+        T = L / FS
+        h = P / L
+        g = 2 / (1 + M)
+        fac = math.sqrt(g / (2 - g))
+        NS = list(t["nsegs"])
+        c = t["csb"]
+        w(f"### M = {M} (T_obs = {T * 1e3:g} ms, g = {g:.3f}, "
+          f"{t['a'].size} trials, {Lu['a'].size} loop runs)\n")
+        # one N_seg per M for the refinement curve: the best at the WP
+        jfix = int(np.argmin([boot_rmse(t["loop"][:, iw, j])[0]
+                              for j in range(len(t["nsegs"]))]))
+        w("| SNR | CSB-2D centre | CSB-2D start | CSB-1D | loop (spec.) | "
+          "loop prediction | one-block refinement, N_seg = "
+          f"{NS[jfix]} (best at the WP) |\n"
+          "|---|---|---|---|---|---|---|")
+        cv = {k: [] for k in ("centre", "start", "d1", "loop", "pred",
+                              "ref", "ref_ns")}
+        for s, snr in enumerate(SNRS):
+            row = {}
+            for k, j in (("centre", 1), ("start", 0), ("d1", 2)):
+                row[k] = boot_rmse(c[:, s, j])
+            mse = np.mean(Lu["err"][:, mi, s] ** 2, axis=1)
+            row["loop"] = boot_rmse_runs(mse)
+            row["pred"] = (sek[s][0] * fac, sek[s][1] * fac)
+            row["ref"] = boot_rmse(t["loop"][:, s, jfix])
+            row["ref_ns"] = NS[jfix]
+            for k in cv:
+                cv[k].append(row[k])
+            w(f"| {SNR_LBL(snr)} | {fmt(*row['centre'])} | "
+              f"{fmt(*row['start'])} | {fmt(*row['d1'])} | "
+              f"{fmt(*row['loop'])} | {row['pred'][0]:.2e} | "
+              f"{fmt(*row['ref'])} |")
+        curves[M] = cv
+        w("")
+        # refinement table
+        w(f"One-block refinement, M = {M}: σ_e/K_d (block 0, from a_true) "
+          "and the RMSE after block 1, per N_seg:\n")
+        w("| SNR | " + " | ".join(f"N_seg {n}: σ_e/K_d / RMSE" for n in NS)
+          + " |\n|---|" + "---|" * len(NS))
+        for s, snr in enumerate(SNRS):
+            cells = []
+            for j in range(len(NS)):
+                a1 = boot_rmse(t["one"][:, s, j])[0]
+                a2, se2 = boot_rmse(t["loop"][:, s, j])
+                cells.append(f"{a1:.2e} / {a2:.2e}")
+            w(f"| {SNR_LBL(snr)} | " + " | ".join(cells) + " |")
+        w("")
+        # bias, outliers
+        w(f"Bias (mean error) and outliers, M = {M}:\n")
+        w("| SNR | bias CSB-2D centre / start / 1D | bias loop (spec.) | "
+          "CSB outliers centre / start / 1D | CSB-2D centre RMSE without "
+          "outliers | loop out of lock | refinement out of lock (N_seg "
+          "as above) |\n|---|---|---|---|---|---|---|")
+        for s, snr in enumerate(SNRS):
+            b = [np.mean(c[:, s, j]) for j in (1, 0, 2)]
+            bse = [np.std(c[:, s, j]) / math.sqrt(c.shape[0])
+                   for j in (1, 0, 2)]
+            el = Lu["err"][:, mi, s]
+            run_b = el.mean(axis=1)
+            o = [np.mean(np.abs(c[:, s, j]) > h) for j in (1, 0, 2)]
+            ok = np.abs(c[:, s, 1]) <= h
+            rw = (math.sqrt(np.mean(c[ok, s, 1] ** 2)) if ok.any()
+                  else float("nan"))
+            jb = NS.index(cv["ref_ns"][s])
+            olr = np.mean(np.abs(t["loop"][:, s, jb]) > 0.5 * P / NS[jb])
+            w(f"| {SNR_LBL(snr)} | "
+              + " / ".join(f"{x:+.1e}±{y:.0e}" for x, y in zip(b, bse))
+              + f" | {run_b.mean():+.1e}±"
+              f"{run_b.std(ddof=1) / math.sqrt(run_b.size):.0e} | "
+              + " / ".join(f"{x:.3f}" for x in o)
+              + f" | {rw:.2e} | {np.mean(np.abs(el) > 0.5 * P / 2048):.4f}"
+              f" | {olr:.3f} |")
+        w("")
+        # eq. (24)
+        w(f"Socheleau's eq. (24) (normalised warp RMSE over [0, T_obs]), "
+          f"M = {M}:\n")
+        w("| SNR | CSB-2D | CSB-1D | one-block refinement (N_seg as above) | "
+          "dummy ψ̂(t) = t |\n|---|---|---|---|---|")
+        for s, snr in enumerate(SNRS):
+            a = t["a"]
+            e2 = eq24(c[:, s, 0], c[:, s, 3], a, T)
+            e1 = eq24(c[:, s, 2], np.zeros_like(a), a, T)
+            jb = NS.index(cv["ref_ns"][s])
+            er = eq24(t["loop"][:, s, jb], np.zeros_like(a), a, T)
+            ed = eq24(-a, np.zeros_like(a), a, T)
+            w(f"| {SNR_LBL(snr)} | {fmt(*e2)} | {fmt(*e1)} | {fmt(*er)} | "
+              f"{fmt(*ed)} |")
+        w("")
+        # BB iterations
+        it2, it1 = c[:, :, 4], c[:, :, 6]
+        w(f"BB iterations, M = {M}: CSB-2D mean {it2.mean():.1f} (max "
+          f"{it2.max():.0f}, at cap {c[:, :, 5].mean():.4f}); CSB-1D mean "
+          f"{it1.mean():.1f} (max {it1.max():.0f}, at cap "
+          f"{c[:, :, 7].mean():.4f}).\n")
+
+    # ---- figure: RMSE vs SNR ---------------------------------------------
+    sn = np.array([s if np.isfinite(s) else 18.0 for s in SNRS])
+    fig, axs = plt.subplots(1, 3, figsize=(15, 4.6), sharey=True)
+    for ax, M in zip(axs, MS):
+        cv = curves[M]
+        for k, lab, sty in (("centre", "CSB-2D (centre)", "o-C0"),
+                            ("start", "CSB-2D (start, as published)",
+                             "o--C0"),
+                            ("d1", "CSB-1D (our restriction)", "s-C1"),
+                            ("loop", "loop (specified)", "^-C2"),
+                            ("ref", "one-block refinement (N_seg best at WP)",
+                             "d-C3")):
+            y = np.array([r[0] for r in cv[k]])
+            e = np.array([r[1] for r in cv[k]])
+            ax.errorbar(sn, y, yerr=e, fmt=sty[:-2], color=sty[-2:],
+                        ms=4, lw=1.2, capsize=2, label=lab)
+        ax.plot(sn, [r[0] for r in cv["pred"]], ":", color="C2", lw=1.5,
+                label="loop prediction")
+        ax.axvline(WP, color="gray", ls="--", lw=0.8)
+        ax.set_yscale("log")
+        ax.set_xticks(list(sn[:-1:2]) + [18.0])
+        ax.set_xticklabels([f"{s:g}" for s in sn[:-1:2]] + ["∞"])
+        ax.set_xlabel("SNR [dB] (WP dashed; ∞ = noiseless)")
+        ax.set_title(f"M = {M} (T_obs = {M * 6} ms)")
+        ax.grid(alpha=0.3, which="both")
+    axs[0].set_ylabel("RMSE of a")
+    axs[0].legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(FIG / f"fig_csb_{fq}rmse_snr.png", dpi=120)
+    plt.close(fig)
+    w("### Figure: RMSE vs SNR\n")
+    w(f"![RMSE vs SNR](../figures/fig_csb_{fq}rmse_snr.png)\n")
+
+    # ---- figure: refinement vs N_seg --------------------------------------
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4))
+    for ax, s, lab in ((axs[0], iw, f"WP = {WP:g} dB"),
+                       (axs[1], ns_ - 1, "noiseless")):
+        for i, M in enumerate(MS):
+            t = T_[M, "u"]
+            NS = t["nsegs"]
+            y = [boot_rmse(t["loop"][:, s, j])[0] for j in range(len(NS))]
+            ax.loglog(NS, y, "o-", color=f"C{i}", label=f"refinement, M={M}")
+            ax.axhline(curves[M]["d1"][s][0], color=f"C{i}", ls="--", lw=1,
+                       label=f"CSB-1D, M={M}")
+            ax.axhline(curves[M]["centre"][s][0], color=f"C{i}", ls=":",
+                       lw=1, label=f"CSB-2D centre, M={M}")
+        ax.set_xlabel("N_seg")
+        ax.set_title(lab)
+        ax.grid(alpha=0.3, which="both")
+    axs[0].set_ylabel("RMSE of a")
+    axs[0].legend(fontsize=6, ncol=3)
+    fig.tight_layout()
+    fig.savefig(FIG / f"fig_csb_{fq}refinement_nseg.png", dpi=120)
+    plt.close(fig)
+    w("### Figure: one-block refinement vs N_seg, against CSB\n")
+    w(f"![refinement vs N_seg](../figures/fig_csb_{fq}refinement_nseg.png)"
+      "\n")
+
+    # ---- |a| bins -----------------------------------------------------------
+    w(f"## Outliers by |a_true| (folded harmonics, |a| < {A_SMALL:g})\n")
+    w("Set \"u\" split by |a_true| and the dedicated small-|a| set \"s\". "
+      "Outlier / out-of-lock fractions and RMSE pooled over the SNR grid "
+      "(noiseless excluded) and at the WP.\n")
+    w("| M | bin | trials | CSB-2D centre outliers (all SNR / WP) | CSB-1D "
+      "outliers (all / WP) | CSB-2D centre RMSE WP | refinement out of lock "
+      "(N_seg 2048, all / WP) |\n|---|---|---|---|---|---|---|")
+    for M in MS:
+        h = P / (M * N_C)
+        for nm, t, sel in (
+                ("u, \\|a\\| < 3.5e-4", T_[M, "u"],
+                 np.abs(T_[M, "u"]["a"]) < A_SMALL),
+                ("u, \\|a\\| >= 3.5e-4", T_[M, "u"],
+                 np.abs(T_[M, "u"]["a"]) >= A_SMALL),
+                ("s (all \\|a\\| < 3.5e-4)", T_[M, "s"],
+                 np.ones(T_[M, "s"]["a"].size, bool))):
+            c = t["csb"][sel][:, :-1]
+            lp = t["loop"][sel][:, :-1, 0]
+            if c.shape[0] == 0:
+                continue
+            w(f"| {M} | {nm} | {c.shape[0]} | "
+              f"{np.mean(np.abs(c[:, :, 1]) > h):.4f} / "
+              f"{np.mean(np.abs(c[:, iw, 1]) > h):.3f} | "
+              f"{np.mean(np.abs(c[:, :, 2]) > h):.4f} / "
+              f"{np.mean(np.abs(c[:, iw, 2]) > h):.3f} | "
+              f"{math.sqrt(np.mean(c[:, iw, 1] ** 2)):.2e} | "
+              f"{np.mean(np.abs(lp) > 0.5 * P / 2048):.4f} / "
+              f"{np.mean(np.abs(lp[:, iw]) > 0.5 * P / 2048):.3f} |")
+    w("")
+    w("Specified loop by |a_true|:\n")
+    w("| set | runs | out of lock (all SNR) | RMSE at WP, M = 1 / 4 / 10 |"
+      "\n|---|---|---|---|")
+    for ar, lab in (("u", "u (\\|a\\| up to 6.67e-3)"),
+                    ("s", "s (\\|a\\| < 3.5e-4)")):
+        e = L_[ar]["err"][:, :, :-1]
+        r = [math.sqrt(np.mean(L_[ar]["err"][:, i, iw] ** 2))
+             for i in range(3)]
+        w(f"| {lab} | {e.shape[0]} | "
+          f"{np.mean(np.abs(e) > 0.5 * P / 2048):.4f} | "
+          + " / ".join(f"{x:.2e}" for x in r) + " |")
+    w("")
+
+    # ---- 5 fs check ---------------------------------------------------------
+    w("## Check variant: CSB at 5·fs (continuous-time model)\n")
+    w("CSB on |r|² sampled at 5·fs = 20 MHz (P = 100, same T_obs), paired "
+      "with the first trials of set \"u\" (same a_true and waveform). Two "
+      "noise models: **band-limited** (main check): the fs trial's own "
+      "noise realisation, ideally interpolated to 5·fs (band-limited to "
+      "±fs/2, identical at the fs instants), so only the sampling of the "
+      "signal differs; **wideband**: white noise of the same PSD at 5·fs "
+      "(5× the noise bandwidth, a different receiver). Difference = 5·fs − "
+      "fs; SE by paired bootstrap.\n")
+    w("| M | SNR | noise | estimator | trials | RMSE fs | RMSE 5·fs | "
+      "difference ± SE | outliers fs / 5·fs | flag |\n"
+      "|---|---|---|---|---|---|---|---|---|---|")
+    flags = []
+    for M in (1, 10):
+        o = OS[M]
+        if o is None:
+            continue
+        n = o["a"].size
+        t = T_[M, "u"]
+        assert np.allclose(t["a"][:n], o["a"])
+        h = P / (M * N_C)
+        for si, snr in enumerate(SNRS_OS):
+            s = SNRS.index(snr)
+            for ni, nlab in enumerate(("band-limited", "wideband")):
+                for nm, jf, jo in (("CSB-2D centre", 1, 1),
+                                   ("CSB-2D start", 0, 0), ("CSB-1D", 2, 2)):
+                    ef, eo = t["csb"][:n, s, jf], o["res"][:, si, ni, jo]
+                    idx = rng().integers(0, n, (NB, n))
+                    df = (np.sqrt(np.mean(eo[idx] ** 2, 1))
+                          - np.sqrt(np.mean(ef[idx] ** 2, 1)))
+                    d = (math.sqrt(np.mean(eo ** 2))
+                         - math.sqrt(np.mean(ef ** 2)))
+                    se = float(np.std(df))
+                    of, oo = np.mean(np.abs(ef) > h), np.mean(np.abs(eo) > h)
+                    od = (np.mean(np.abs(eo[idx]) > h, 1)
+                          - np.mean(np.abs(ef[idx]) > h, 1))
+                    ose = float(np.std(od))
+                    fl_o = oo != of and abs(oo - of) > ose
+                    flag = ("RMSE > 2 SE" if abs(d) > 2 * se else
+                            "RMSE > 1 SE" if abs(d) > se else "")
+                    if fl_o:
+                        flag += " outliers > 1 SE"
+                    flags.append((M, snr, nlab, nm, d, se, flag))
+                    w(f"| {M} | {snr:g} | {nlab} | {nm} | {n} | "
+                      f"{math.sqrt(np.mean(ef ** 2)):.3e} | "
+                      f"{math.sqrt(np.mean(eo ** 2)):.3e} | {d:+.2e} ± "
+                      f"{se:.1e} | {of:.3f} / {oo:.3f} | {flag} |")
+    w("")
+    (RES / q).mkdir(exist_ok=True)
+    name = RES / q / "csb_static.md"
+    name.write_text("\n".join(out), encoding="utf-8")
+    print(f"wrote {name}")
+    print("5 fs check flags:", [f for f in flags if f[-1]] or "none")
+
+
+if __name__ == "__main__":
+    main()
