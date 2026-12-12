@@ -307,10 +307,21 @@ def _OS_task(args):
         rng = np.random.default_rng([seed, 0x05C5B, 1])
         ww = math.sqrt(os_) * (rng.standard_normal(r0.size)
                                + 1j * rng.standard_normal(r0.size))
+        # "physical": the wideband noise filtered to the signal's 99 % band
+        # |f| <= 1.1 fs (ideal low-pass), (a) scaled to E|w|^2 = 2 so the
+        # in-band noise power is P_n (in-band SNR = the repo's SNR; PSD
+        # 1/2.2 of the fs stream's), and (b) unscaled (same PSD as the fs
+        # stream; in-band power 2.2 P_n)
+        fq = np.fft.fftfreq(r0.size, 1.0 / os_)         # in units of fs
+        keep = np.abs(fq) <= 1.1
+        Ww = np.fft.fft(ww)
+        Ww[~keep] = 0.0
+        wpsd = np.fft.ifft(Ww)
+        wsnr = wpsd * math.sqrt(2.0 / (2.0 * os_ * keep.mean()))
         row = []
         for amp in _noise_amp(p, SNRS_OS):
             r2 = []
-            for w in (wb, ww):
+            for w in (wb, ww, wsnr, wpsd):
                 c = csb_all(np.abs(r0 + amp * w) ** 2, os_ * FS, os_ * P, T)
                 r2.append([c["start"] - a, c["centre"] - a, c["d1"] - a,
                            c["it2"], c["it1"]])

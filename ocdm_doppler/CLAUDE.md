@@ -503,6 +503,16 @@ mean-power pattern fold onto it; with Doppler they land at mu1 − 1 = −19a,
 model now; Step 9 uses the fs stream for CSB (same input as the loop) with a
 labelled 5·fs check variant.
 
+### Open item (Step 9 Part B, Dec 2026): the loop is 5–12 % above its prediction
+
+The specified loop (N_c = 24000, N_seg = 2048, first order, g = 2/(1 + M),
+started at a_true) measures 5–12 % above (σ_e/K_d)·√(g/(2 − g)), with
+σ_e/K_d measured on the same stream (e.g. WP, M = 10: 1.51e-5 ± 0.045e-5 vs
+1.35e-5; beyond the SE at M = 10; `results/csb_static.md`). Yogev's first
+guess: with g = 2/(1 + M) the operating point is off by the previous error,
+so the S-curve curvature and the noiseless data-dependent floor add to the
+linear prediction. Not investigated yet.
+
 `study_cbsfs_accuracy.py` is the sweep script that produced the numeric
 tables in the README (record length `M`, segment length `N_seg`, harmonic
 index `k`). Not part of the package; run standalone from the parent

@@ -43,6 +43,11 @@ RES = Path(__file__).parent / "results"
 FIG = Path(__file__).parent / "figures"
 W_SKIP = 25                       # specified loop: blocks dropped per run
 NB = 2000                         # bootstrap resamples
+# OS noise models in the raw files' order, and the order in the report
+NOISE_OS = ("band-limited ±fs/2 (optimistic)", "wideband ±2.5·fs "
+            "(pessimistic)", "**physical, in-band SNR (main)**",
+            "physical, same PSD")
+NOISE_ORDER = (2, 3, 0, 1)
 CSB_COLS = ("start", "centre", "d1", "mu2", "it2", "cap2", "it1", "cap1")
 SNR_LBL = lambda s: "∞" if np.isinf(s) else f"{s:g}"      # noqa: E731
 
@@ -162,7 +167,10 @@ def main():
       "refinement of the previous estimate, not a loop with long memory**. "
       "Measured on two blocks: from a_true (block 0, gives σ_e/K_d) and "
       "from the block-0 estimate (block 1, the reported RMSE). CSB uses "
-      "the same block-1 samples and noise.\n")
+      "the same block-1 samples and noise. **The refinement starts from "
+      "a locked state** (acquisition is the job of the Step 8 gear-shift "
+      "schedule), while CSB searches the whole region from scratch: the "
+      "comparison is of steady-state accuracy, not of acquisition.\n")
     w("Outliers: CSB |error| > Ts/T_obs = P/L (first null of the main lobe); "
       "loops |error| > 0.5·P/N_seg (\"out of lock\"; S-curve extrema at "
       "±0.75·P/N_seg). SE: bootstrap over independent trials (CSB, "
@@ -418,13 +426,22 @@ def main():
     # ---- 5 fs check ---------------------------------------------------------
     w("## Check variant: CSB at 5·fs (continuous-time model)\n")
     w("CSB on |r|² sampled at 5·fs = 20 MHz (P = 100, same T_obs), paired "
-      "with the first trials of set \"u\" (same a_true and waveform). Two "
-      "noise models: **band-limited** (main check): the fs trial's own "
-      "noise realisation, ideally interpolated to 5·fs (band-limited to "
-      "±fs/2, identical at the fs instants), so only the sampling of the "
-      "signal differs; **wideband**: white noise of the same PSD at 5·fs "
-      "(5× the noise bandwidth, a different receiver). Difference = 5·fs − "
-      "fs; SE by paired bootstrap.\n")
+      "with the first trials of set \"u\" (same a_true and waveform). Noise "
+      "models (P_n = the fs stream's noise power, the repo's SNR = "
+      "σ_D²/P_n):\n")
+    w("- **physical, in-band SNR (main)**: white noise at 5·fs, ideal "
+      "low-pass to the signal's 99 % band |f| ≤ 1.1·fs, scaled to in-band "
+      "power P_n (in-band SNR = the repo's SNR). Its PSD is 1/2.2 of the "
+      "fs stream's (−3.4 dB), which by itself favours 5·fs.")
+    w("- **physical, same PSD**: the same filtered noise, unscaled: PSD "
+      "equal to the fs stream's (in-band power 2.2·P_n). Separates the "
+      "aliasing effect from the noise density.")
+    w("- **band-limited ±fs/2 (optimistic bound)**: the fs trial's own "
+      "noise realisation, ideally interpolated to 5·fs; only the sampling "
+      "of the signal differs.")
+    w("- **wideband ±2.5·fs (pessimistic bound)**: white noise of the fs "
+      "stream's PSD over the full 5·fs band (no receiver filter).\n")
+    w("Difference = 5·fs − fs; SE by paired bootstrap.\n")
     w("| M | SNR | noise | estimator | trials | RMSE fs | RMSE 5·fs | "
       "difference ± SE | outliers fs / 5·fs | flag |\n"
       "|---|---|---|---|---|---|---|---|---|---|")
@@ -439,7 +456,8 @@ def main():
         h = P / (M * N_C)
         for si, snr in enumerate(SNRS_OS):
             s = SNRS.index(snr)
-            for ni, nlab in enumerate(("band-limited", "wideband")):
+            for ni, nlab in sorted(enumerate(NOISE_OS), key=lambda x:
+                                   NOISE_ORDER.index(x[0])):
                 for nm, jf, jo in (("CSB-2D centre", 1, 1),
                                    ("CSB-2D start", 0, 0), ("CSB-1D", 2, 2)):
                     ef, eo = t["csb"][:n, s, jf], o["res"][:, si, ni, jo]
