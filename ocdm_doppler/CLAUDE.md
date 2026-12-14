@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5 and 7 complete, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7 and 9 (static) complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -480,6 +480,37 @@ Open items after Step 8:
 - Part E (fall-back to a wider stage) not done.
 - The machine goes into standby during long runs unless disabled (two
   stalls of ~45 min in Steps 7–8).
+
+### Step 9 (Parts A–D done; static Doppler only)
+
+Task file `../tasks/step9_csb_socheleau_static.md`. Allowed edits as
+before. `csb_socheleau.py`: Socheleau's CSB estimator (eqs. 89–92) —
+`csb_cost`, `csb_grad`, Bluestein `czt`, `csb_grid`, `csb_estimate`
+(`CSBConfig`: P, fs, bounds |mu1 − 1| ≤ 10/1500, |mu2| ≤ 1/3000 s⁻¹, steps
+d_mu1 = Ts/(3T), d_mu2 = Ts/(2T²), variant "2d" / "1d", max_iter 100, tol
+1e-4 grid steps), `received_stream` (= the loop's stream at oversample 1).
+Our convention psi(t) = (1 + a)t, mu2 = ȧ/2; for T ≤ 60 ms the mu2 grid is
+the single value 0. Scripts: `../verify_csb.py` (Part A),
+`../study_csb_static.py --part kd|B` (raw `results/csb_raw/`, `--only
+T,L,OS,S1,S2`, `--resume`), `../study_csb_static_report.py` →
+`results/csb_static.md`, `../diag_csb_refinement.py`,
+`../study_csb_complexity.py`. K_d0 for N_c = L, N_seg up to L/2:
+`results/csb_kd0.json`. Results in README *Step 9 results*.
+
+Decisions (Yogev): CSB on the same fs stream as the loop (option 1); CSB-2D
+reported at the window centre (main) and start (as published); one-block
+refinement (g = 1, N_c = L, N_seg up to L/2) added and labelled as a
+one-block refinement from a locked state, not a long-memory loop; S1 100
+trials (93 done), S2 (CSB-2D at 1 s) dropped; 5·fs check read at equal noise
+density. Memory: an S1 / S2 worker needs ~0.76 GB, an OS worker ~0.43 GB;
+the low-memory guard stopped background runs three times in Step 9 (keep it
+on; all tasks resume with `--resume`).
+
+Findings: CSB beats the specified loop 1.9× / 8× / 19× at the WP (M = 1 /
+4 / 10); CSB-2D centre = CSB-1D; the refinement is within 1.1–1.25× of
+CSB-1D and the gap is in our cost function (refinement = argmax C to
+0.5 %), not the discriminator; CSB costs 6–20× more real multiplications
+per second.
 
 ### Open item (found in Step 9, Dec 2026): the OCDM signal exceeds ±fs/2
 

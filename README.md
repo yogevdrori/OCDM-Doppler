@@ -26,6 +26,7 @@ Sources:
 | 6 | second-order tracking loop vs first-order loop | **paused** after Part A (implementation, verification) and Part B (constant a, acquisition); Parts C (ramp), D (fly-by), E (frequency response) and the robustness check pending (see *Step 6 results*) |
 | 7 | other waveforms (OTFS) and multipath; detector bias explained (DC-line leakage) | done (see *Step 7 results*); new modules only |
 | 8 | acquisition with a growing N_seg (gear-shifting), lock detectors | Parts A–D done (see *Step 8 results*); Part E (fall-back) not done |
+| 9 | Socheleau's CSB estimator as a baseline, static Doppler: RMSE vs SNR, complexity | Parts A–D done (see *Step 9 results*); CSB-2D at 1 s not run, 1 s CSB-1D at 93/100 trials; motion scenario next |
 
 ## Layout
 
@@ -53,6 +54,7 @@ Package `ocdm_doppler/` (NumPy only):
 | `loop_wf2.py` | Step 7: `run_loop_det`, `open_loop_det` — as `loop_wf` with a cost function per filter (current and DC-removed detector in lockstep) |
 | `cbsfs_dc.py` | Step 7: `cost_function_dc` — CB-SFS cost with the block mean of \|y\|² removed before the CAF (`remove_dc=False` = `cbsfs.cost_function` bit for bit) |
 | `loop_tv2.py` | Step 6: `run_loop_filters` — the loop of `run_loop_profile` with filter objects (same signal, noise stream, detector call; all filters × SNRs in lockstep; `states` to continue a run exactly); `FirstOrderFilter` reproduces `run_loop_profile` bit for bit |
+| `csb_socheleau.py` | Step 9: Socheleau's cyclostationarity-based (CSB) estimator (IEEE JOE 2025, eqs. 89–92): cost `csb_cost`, analytic gradient `csb_grad`, Bluestein `czt`, grid `csb_grid`, `csb_estimate` (grid + Barzilai–Borwein ascent; `CSBConfig` variant "2d" as published or "1d" with mu2 = 0); `received_stream` (the loop's fs stream, or an oversampled check stream) |
 
 Scripts (run from this directory; need `matplotlib` for the figures):
 
@@ -77,6 +79,11 @@ Scripts (run from this directory; need `matplotlib` for the figures):
 | `check_dc_removal.py` | Step 7: DC-removed vs current detector (paired) → `results/dc_removal.md` |
 | `count_ops_lag0.py` | Yogev's explicit real-multiplication count of one Δ = {0} update, checked bit-exact against `discriminator.early_late`: 495,244 RM per update = 20.635 RM/sample |
 | `study_second_order.py` | Step 6: `--part B` constant a and acquisition → `results/so_constant.md`, `so_steady.csv`, `so_acquisition.csv`, raw `results/so_raw/`, `figures/fig_so_*.png`; all realisations of all cases advance in checkpointed rounds (`--resume`, `--budget`, `--seg`, `--procs`, `--quick`, `--replot`); Parts C–E to be added |
+| `verify_csb.py` | Step 9 A: checks of the CSB estimator (CZT = direct sum, gradient, noiseless sign and scale, grid coverage, BB iterations, spurious lines) → `results/csb_partA.md`, `results/csb_partA_*.png` (~14 min) |
+| `study_csb_static.py` | Step 9 B: `--part kd` K_d0 and S-curves for N_seg up to L/2 → `results/csb_kd0.json`; `--part B` tasks T (CSB + one-block refinement), L (specified loop), OS (5·fs check), S1 / S2 (1 s reference) → raw `results/csb_raw/` (`--only`, `--procs`, `--s-procs`, `--resume`, `--quick`) |
+| `study_csb_static_report.py` | Step 9: report from the raw data → `results/csb_static.md`, `figures/fig_csb_*.png` (~1 min) |
+| `diag_csb_refinement.py` | Step 9: refinement vs the argmax of our cost vs CSB-1D, δ variants → `results/csb_diag_refinement.md` (~10 min, 2 processes) |
+| `study_csb_complexity.py` | Step 9 C: real-multiplication counts and wall-clock → `results/csb_complexity.md` (`--no-1s` skips the 1 s timing) |
 | `study_cbsfs_accuracy.py` | CB-SFS sweeps over `M`, `N_seg`, harmonic index (tables below) |
 
 ## Design decisions worth knowing
@@ -1016,6 +1023,60 @@ p* = 0.88 / 0.82 / 0.72 (exact) for |acc| = 0.25 / 0.5 / 1 m/s²
   First order p = 0: captured 40/40, strict lock 31/40 / 40/40 at 1.03 s,
   RMSE 1.0e-5 / 1.8e-5; second order (B_L = 1): 32/40 / 40/40,
   9.3e-6 / 1.7e-5 (noiseless above its prediction of 5.3e-6).
+
+## Step 9 results: Socheleau's CSB estimator as a baseline (static Doppler)
+
+Task file `tasks/step9_csb_socheleau_static.md`; full report
+`results/csb_static.md` (checks: `results/csb_partA.md`). Socheleau's
+cyclostationarity-based estimator (IEEE JOE 50(2), 2025, eqs. 89–92):
+projection of |r|² on a chirp at the fundamental cycle frequency, maximised
+over (mu1, mu2) by a CZT grid and Barzilai–Borwein ascent. Run on the
+loop's own fs stream (OCDM, single path, constant a ~ U[−6.67e-3,
+6.67e-3]), window T_obs = M·24000 samples, M = 1 / 4 / 10.
+CSB-2D as published (Doppler reported at the window centre, mu1 + mu2·T −
+1, and at the start, mu1 − 1); CSB-1D (mu2 = 0) is our restriction.
+
+**Part A** (all checks pass): CZT = direct sum (3e-13), analytic gradient
+= finite differences (1e-5), noiseless sign and scale over the bounds and
+four channels (|slope − 1| ≤ 3.4e-4), main lobe always holds 6 grid
+points, no trial at the BB cap. The noiseless error (data-pattern
+self-noise) is 40–50 % of the WP RMSE, not "far below" it.
+
+**Part B, RMSE at the WP** (300 trials / 40 loop runs; bootstrap SE ~4 %):
+
+| M | CSB-2D centre | CSB-2D start | CSB-1D | loop (N_seg 2048, g = 2/(1+M)) | one-block refinement (best N_seg) |
+|---|---|---|---|---|---|
+| 1 | 2.48e-5 | 2.49e-5 | 2.48e-5 | 4.75e-5 | 3.04e-5 (8192) |
+| 4 | 2.90e-6 | 7.19e-6 | 2.89e-6 | 2.38e-5 | 3.52e-6 (32768) |
+| 10 | 8.07e-7 | 2.93e-6 | 8.08e-7 | 1.51e-5 | 9.75e-7 (32768) |
+
+- CSB beats the specified loop at every SNR from −4 to 16 dB, by 1.9× /
+  8× / 19× at the WP: it is coherent over the whole window
+  (∝ T_obs^−1.5), the loop averages block estimates (∝ M^−0.5).
+- CSB-2D reported at the window centre = CSB-1D; the published
+  start-of-window value is 2.5–3.6× worse (mu1–mu2 correlation).
+- One-block refinement (block = window, g = 1, N_seg up to L/2, started
+  locked; the detector works up to N_seg < L/2, K_d0 within 0.25 % of
+  2(4 − π)N_seg/P): within 1.1–1.25× of CSB-1D. The diagnostic
+  (`results/csb_diag_refinement.md`) shows the refinement equals the argmax
+  of our cost to 0.2–0.5 %: the gap is in the cost function, not the
+  discriminator. Steady-state accuracy only; CSB searches from scratch.
+- Outliers: CSB only at M = 1, −4 dB (1.3 %); none attributable to the
+  folded-harmonic lines. The loops never lost lock.
+- 1 s reference (CSB-1D, 93 trials): 1.07e-8 at the WP (T^−1.5 from 60 ms
+  predicts the ratio 68, measured 75). CSB-2D at 1 s not run (Yogev).
+- 5·fs check (aliasing open item): at equal noise density no significant
+  cost at the WP, up to ~13 % at 12 dB, M = 10.
+
+**Part C, complexity** (`results/csb_complexity.md`, real multiplications):
+CSB-1D ~130–140 and CSB-2D ~210–400 RM per sample, the loop and the
+refinement 17–22 (closed form 22·N_c − 16·N_seg + 13 per update, checked
+by count at N_seg 32768): CSB costs 6–20× more per second of signal; the
+published 2D grid at 1 s ~1e11 RM per estimate.
+
+Open items: the fs-stream aliasing / SNR-band mismatch (our OCDM occupies
+~2.2·fs; to the advisor); the specified loop is 5–12 % above its linear
+prediction; the motion scenario is the next step.
 
 ## Step 1 findings (CB-SFS)
 
