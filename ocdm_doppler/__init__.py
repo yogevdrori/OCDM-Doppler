@@ -40,6 +40,7 @@ from .gearshift2 import (Stage2, GearConfig2, run_gearshift2,
                          GearshiftResult2)
 from .csb_socheleau import (CSBConfig, CSBResult, csb_cost, csb_grad, czt,
                             csb_grid, csb_estimate, received_stream)
+from .signal_bl import OCDMBLWaveform, OCDMBLSignal
 
 __all__ = [
     "SystemParams",
@@ -114,4 +115,7 @@ __all__ = [
     "csb_grid",
     "csb_estimate",
     "received_stream",
+    # Step 10: band-limited OCDM
+    "OCDMBLWaveform",
+    "OCDMBLSignal",
 ]
