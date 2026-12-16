@@ -544,6 +544,20 @@ definition (σ_D²/P_n, noise counted in a band of fs) and the signal band do
 not match. It affects all results (loop and CSB) equally. Yogev: keep the fs
 stream for both methods; to be raised with the advisor, not changed now.
 
+### Open items (Step 10 Part A, Dec 2026): OTFS bandwidth; wide-model guard rounding
+
+- **OTFS also exceeds ±fs/2** (`results/bl_partA.md`, check 5): 99 % band
+  [−0.78, +0.72]·fs, 5 % of the power beyond ±fs/2 (symbol and frame
+  guard alike). Yogev: leave it for now; build a band-limited OTFS only if
+  OTFS goes into the paper.
+- **Wide-model guard-sample rounding quirk** (`signal_model._decompose`,
+  not changed): at the first guard sample of a symbol (r = N_is·T exactly)
+  floating-point rounding can put r just below T_is, so the instant counts
+  as active and x(nT) is the chirp's edge value instead of 0 (~21 % of
+  first-guard samples). Only at exact sample instants (a = 0 with integer
+  delays); with Doppler the instants are off-grid. The band-limited model
+  (`signal_bl.py`) uses the exact discrete definition.
+
 ### Open item (Step 9 Part B, Dec 2026): the loop is 5–12 % above its prediction
 
 The specified loop (N_c = 24000, N_seg = 2048, first order, g = 2/(1 + M),
