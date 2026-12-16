@@ -27,6 +27,7 @@ Sources:
 | 7 | other waveforms (OTFS) and multipath; detector bias explained (DC-line leakage) | done (see *Step 7 results*); new modules only |
 | 8 | acquisition with a growing N_seg (gear-shifting), lock detectors | Parts A–D done (see *Step 8 results*); Part E (fall-back) not done |
 | 9 | Socheleau's CSB estimator as a baseline, static Doppler: RMSE vs SNR, complexity | Parts A–D done (see *Step 9 results*); CSB-2D at 1 s not run, 1 s CSB-1D at 93/100 trials; motion scenario next |
+| 10 | band-limited OCDM model (discrete DFnT samples + Nyquist D/A kernel); validation of the key results on both models | done (see *Step 10 results*): 33 of 34 key numbers robust; Step 7 multipath σ_e/K_d at the WP ×1.21 |
 
 ## Layout
 
@@ -54,6 +55,7 @@ Package `ocdm_doppler/` (NumPy only):
 | `loop_wf2.py` | Step 7: `run_loop_det`, `open_loop_det` — as `loop_wf` with a cost function per filter (current and DC-removed detector in lockstep) |
 | `cbsfs_dc.py` | Step 7: `cost_function_dc` — CB-SFS cost with the block mean of \|y\|² removed before the CAF (`remove_dc=False` = `cbsfs.cost_function` bit for bit) |
 | `loop_tv2.py` | Step 6: `run_loop_filters` — the loop of `run_loop_profile` with filter objects (same signal, noise stream, detector call; all filters × SNRs in lockstep; `states` to continue a run exactly); `FirstOrderFilter` reproduces `run_loop_profile` bit for bit |
+| `signal_bl.py` | Step 10: band-limited OCDM, `OCDMBLWaveform(K=128, beta=6, kernel="kaiser"|"rc")`: the DFnT samples (same data and seeds as the wide model) through a Nyquist Kaiser-windowed sinc (99.9 % band ±0.4996·fs); same interface as the OCDM waveform (`tx`, `mean_power`, `autocorr`, `P_samp`); ~0.4 s per 24000 samples |
 | `csb_socheleau.py` | Step 9: Socheleau's cyclostationarity-based (CSB) estimator (IEEE JOE 2025, eqs. 89–92): cost `csb_cost`, analytic gradient `csb_grad`, Bluestein `czt`, grid `csb_grid`, `csb_estimate` (grid + Barzilai–Borwein ascent; `CSBConfig` variant "2d" as published or "1d" with mu2 = 0); `received_stream` (the loop's fs stream, or an oversampled check stream) |
 
 Scripts (run from this directory; need `matplotlib` for the figures):
@@ -84,6 +86,9 @@ Scripts (run from this directory; need `matplotlib` for the figures):
 | `study_csb_static_report.py` | Step 9: report from the raw data → `results/csb_static.md`, `figures/fig_csb_*.png` (~1 min) |
 | `diag_csb_refinement.py` | Step 9: refinement vs the argmax of our cost vs CSB-1D, δ variants → `results/csb_diag_refinement.md` (~10 min, 2 processes) |
 | `study_csb_complexity.py` | Step 9 C: real-multiplication counts and wall-clock → `results/csb_complexity.md` (`--no-1s` skips the 1 s timing) |
+| `verify_bl.py` | Step 10 A: checks of the band-limited model (kernel defaults, same samples at a = 0, spectrum, power, interface, OTFS band) → `results/bl_partA.md` (~2.5 min) |
+| `study_bl_validation.py` | Step 10 B: `--part sens` kernel sensitivity, `--part kd` K_d0 / S-curves, `--part B` tasks T, L, G, MP on both models (raw `results/bl_raw/`; `--only`, `--procs`, `--quick`; finished tasks are skipped) |
+| `report_bl_validation.py` | Step 10 C: → `results/bandlimited_validation.md` |
 | `study_cbsfs_accuracy.py` | CB-SFS sweeps over `M`, `N_seg`, harmonic index (tables below) |
 
 ## Design decisions worth knowing
@@ -1077,6 +1082,33 @@ published 2D grid at 1 s ~1e11 RM per estimate.
 Open items: the fs-stream aliasing / SNR-band mismatch (our OCDM occupies
 ~2.2·fs; to the advisor); the specified loop is 5–12 % above its linear
 prediction; the motion scenario is the next step.
+
+## Step 10 results: band-limited OCDM model and validation
+
+Task file `tasks/step10_bandlimited_validation.md`; report
+`results/bandlimited_validation.md` (checks: `results/bl_partA.md`). The
+wide model of Steps 4–9 evaluates the continuous chirps at any time and
+occupies about ±1.1·fs (99 %), so the receiver's fs samples are aliased.
+The band-limited model (`ocdm_doppler/signal_bl.py`) takes the discrete
+DFnT samples and interpolates them with a Nyquist Kaiser-windowed sinc
+(K = 128, β = 6): 99 % / 99.9 % band ±0.493 / ±0.4996·fs, the same samples
+as the wide model at a = 0 (3e-11), active-sample power σ_D² (SNR definition
+unchanged). Kernel sensitivity: K = 256 changes estimates by ≤ 4 % of the
+floors.
+
+Key numbers, same realisations on both models (robust = within
+max(10 %, 2 SE)): **33 of 34 robust**: K_d0 and S-curves (0.1 %), σ_e/K_d
+of the specified detector, the Step 9 comparison (CSB-1D, CSB-2D, one-block
+refinement, specified loop; M = 1, 10; WP, 12 dB, noiseless; ratios
+0.94–1.10) and the Step 8 final design in the motion scenario (10 profiles,
+ratios 0.99–1.00). The noiseless floors are the same on both models: the
+Step 9 data-pattern floor comes from the random data, not from aliasing.
+**Changed:** the Step 7 multipath (exp PDP D_max 8) σ_e/K_d at the WP,
+×1.21 ± 0.06 (noiseless robust). Steps 4–6, 8, 9 stand; the Step 7
+multipath WP table should be re-run with the band-limited model if used in
+the paper. Observation: band-limited WP values 5–10 % higher, noiseless
+2–6 % lower (not investigated). OTFS also exceeds ±fs/2 (99 % band
+[−0.78, +0.72]·fs; open item). From now on the band-limited model is used.
 
 ## Step 1 findings (CB-SFS)
 

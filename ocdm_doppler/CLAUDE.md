@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5, 7 and 9 (static) complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7, 9 (static) and 10 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -543,6 +543,38 @@ issue:** our continuous-time OCDM occupies ~2.2·fs, so the repo SNR
 definition (σ_D²/P_n, noise counted in a band of fs) and the signal band do
 not match. It affects all results (loop and CSB) equally. Yogev: keep the fs
 stream for both methods; to be raised with the advisor, not changed now.
+
+**Status after Step 10 (resolved for OCDM):** `signal_bl.py` gives a
+band-limited OCDM (DFnT samples + Nyquist D/A kernel, 99.9 % band
+±0.4996·fs). On the same realisations, 33 of 34 key numbers are robust
+(`results/bandlimited_validation.md`); the noiseless floors are unchanged,
+so the Step 9 data-pattern floor is not an aliasing effect. Only the Step 7
+multipath σ_e/K_d at the WP changed (×1.21). The band-limited model is used
+from now on; the SNR definition is unchanged (active-sample power σ_D²).
+
+### Step 10 (done): band-limited OCDM model and validation
+
+Task file `../tasks/step10_bandlimited_validation.md`. Allowed edits as
+before. `signal_bl.py`: `OCDMBLWaveform(K=128, beta=6, kernel="kaiser" or
+"rc", rolloff=0.2, table=256)` / `OCDMBLSignal` — DFnT samples from
+`loop.LazySymbols` (same data and seeds as the wide model), interpolated
+with a Nyquist kernel (windowed sinc via sin(πf)/(π(f − j)) per output
+sample, Kaiser window tabulated; support |x| < K, nearest-sample offsets so
+x_bl(nT) = s[n] exactly); `tx`, `mean_power`, `autocorr`, `P_samp`.
+`channel.rx_block` does not delegate it (not an `OCDMWaveSignal`), so it
+goes through `channel.received`. Cost ~0.36–0.45 s per 24000 samples (per
+path). Scripts: `../verify_bl.py` (Part A), `../study_bl_validation.py
+--part sens|kd|B` (raw `results/bl_raw/`), `../report_bl_validation.py` →
+`results/bandlimited_validation.md`.
+
+Decisions (Yogev): kernel K = 128, β = 6 (sensitivity check vs K = 256:
+≤ 4.1 % of the band-limited floors, under the 10 % switch threshold);
+per-block limit 800 ms with the band-limited model (2 s for 4-path
+multipath); OTFS left wide (open item); the 5–10 % WP shift recorded as an
+observation only. Result: 33 of 34 key numbers robust; Step 7 multipath
+σ_e/K_d at the WP ×1.21 (changed). The band-limited model is used from now
+on (motion scenario, Fig. 6 reproduction). The low-memory guard stopped
+one Part B run (resumed; tasks skip finished files).
 
 ### Open items (Step 10 Part A, Dec 2026): OTFS bandwidth; wide-model guard rounding
 
