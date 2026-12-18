@@ -42,6 +42,7 @@ from .csb_socheleau import (CSBConfig, CSBResult, csb_cost, csb_grad, czt,
                             csb_grid, csb_estimate, received_stream)
 from .signal_bl import OCDMBLWaveform, OCDMBLSignal
 from .qpsk_rrc import QPSKRRCWaveform, QPSKRRCSignal, rrc
+from .analytic_sigma import predict as predict_sigma_e_Kd
 from .channel_image import (Geometry, ImagePath, ImageChannel, image_paths,
                             single_path_received, ebn0_noise_var)
 
@@ -131,4 +132,6 @@ __all__ = [
     "image_paths",
     "single_path_received",
     "ebn0_noise_var",
+    # analytic sigma_e/K_d (Yogev's closed form)
+    "predict_sigma_e_Kd",
 ]

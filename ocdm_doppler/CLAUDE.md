@@ -684,6 +684,30 @@ tables in the README (record length `M`, segment length `N_seg`, harmonic
 index `k`). Not part of the package; run standalone from the parent
 directory.
 
+## IMPORTANT: all SNR labels are transmit-referred (checked Dec 2026)
+
+Every SNR in the repo (the WP = 4 dB, all tables and figures, Steps 4–10)
+is σ_D²/P_n: the **transmit** data power over the noise power per sample.
+No runner normalises the received power: every signal path (OCDMSignal.rx
+/ LongSignal.rx_nominal, signal_tv.rx_nominal_profile, channel.rx_block,
+channel.received incl. multipath after normalised_params, the
+band-limited model, csb_socheleau.received_stream) delivers
+|A_p0|²/4·σ_D² = 0.324·σ_D² on the active part (22-Jan preset, A_p0 =
+1.08 + 0.36j), while the noise is σ_D²/10^(SNR/10). **The received SNR is
+4.89 dB lower than the label** (5.86 dB averaged over symbol + guard); the
+WP is −0.89 dB received. Measured: `results/analytic_sigma.md` section 1
+(same offsets as `results/snr_definitions.md`). Step 11 (Socheleau's setup)
+is separate: P_rx = 1, Eb/N0. When comparing with the literature, convert.
+
+`analytic_sigma.py` (Yogev's closed form for σ_e/K_d of the DC-removed
+detector, Δ = {0}, δ = 0.25/N_seg; `predict(N_c, N_seg, snr_label)`,
+`predict_rx`, `closed_form`, `window_constants`): reproduces his reference
+code (≤ 2.3e-4, rounded constants); the closed form needs the prefactor
+(P/(K·N))². Against all measured values (`results/analytic_sigma.md`,
+`../study_analytic_sigma.py`): ratio measured/predicted ≈ 0.95–1.05 at the
+WP for N_seg ≤ 2048, ≈ 1.13–1.19 noiseless, up to 1.30 for large N_seg at
+high SNR; below 0 dB and for multipath it does not apply.
+
 ## Design decisions to preserve (do not silently change)
 
 - **No resampling anywhere.** [OCDM] Eqn. (3) is a closed form for `Y(t)`,
