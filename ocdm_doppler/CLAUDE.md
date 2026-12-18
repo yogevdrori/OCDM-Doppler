@@ -590,6 +590,55 @@ one Part B run (resumed; tasks skip finished files).
   delays); with Doppler the instants are off-grid. The band-limited model
   (`signal_bl.py`) uses the exact discrete definition.
 
+### Open item (Step 11, Dec 2026): f_samp_syn = 4 MHz vs acoustic rates
+
+Our OCDM parameter set uses f_samp_syn = 4 MHz (inherited from the CB-SFS
+radio setup); acoustic systems such as Socheleau's run at tens of kHz
+(his: complex baseband 20 kHz, symbol rate 5 kHz, fc = 20 kHz).
+Static-Doppler results are in samples and do not depend on this.
+**Time-varying results do:** a block of N_c samples lasts N_c/fs, so the
+Doppler change per block (what the loop has to follow) scales with 1/fs.
+With the same N_c at an acoustic receiver rate of 20 kHz every block lasts
+200× longer (N_c = 24000: 6 ms → 1.2 s). Results that depend on time in
+seconds (no runs; Δa per block = change of a over one block, |acc| in
+m/s², a = acc/c per second):
+
+| result | block / update as run (4 MHz) | Δa per block as run | same N_c at 20 kHz | Δa per block at 20 kHz |
+|---|---|---|---|---|
+| Step 5 B ramp (`results/tracking_ramp.md`) | N_c 24000 = 6 ms | 3.25e-9 / 3.25e-8 / 3.25e-7 (r = 0.1 / 1 / 10; 5.4e-7 … 5.4e-5 per s, acc 8e-4 … 0.08 m/s²) | 1.2 s | 6.5e-7 / 6.5e-6 / 6.5e-5 |
+| Step 5 C sinusoid (`tracking_sine.md`), a = 5e-4 sin(2πft), f = 0.027–8.4 Hz | 6 ms | peak 2π f·5e-4·T_blk: 5.0e-7 (0.027 Hz) … 1.6e-4 (8.4 Hz) | 1.2 s | 1.0e-4 (0.027 Hz); f ≥ 0.42 Hz has less than 2 blocks per period (meaningless) |
+| Step 5 D fly-by (`tracking_flyby.md`), T_c = 9.22 / 0.922 s | 6 ms | peak 3.25e-7 / 3.25e-6 | 1.2 s | 6.5e-5 / 6.5e-4 |
+| Step 6 B constant a, acquisition (`so_constant.md`) | 6 ms | 0 (only acquisition times are quoted in s) | 1.2 s | 0; the times in s ×200 |
+| Step 8 C Socheleau motion (`gearshift.md`, `gearshift2.md`), v0 ±10 m/s, \|acc\| ≤ 1 | N_c 24000 = 6 ms; low cost N_c 48000 = 12 ms, M = 4 → 48 ms updates | ≤ 4.0e-6 per block (24000); 8.0e-6 per block, 3.2e-5 per update (low cost) | 1.2 s; 2.4 s, 9.6 s updates | ≤ 8.0e-4; 1.6e-3 per block, 6.4e-3 per update |
+| Final-stage bandwidth study (`gearshift3.md`; p = 0.8, oracle p*, second order) | 6 ms; low cost 48 ms updates | ≤ 4.0e-6 per block (p* = 0.88 / 0.82 / 0.72 for \|acc\| 0.25 / 0.5 / 1); 3.2e-5 per update | 1.2 s; 9.6 s | ≤ 8.0e-4; 6.4e-3 |
+| Step 10 B4 (Step 8 design (c), 10 profiles, `bandlimited_validation.md`) | 6 ms | ≤ 4.0e-6 | 1.2 s | ≤ 8.0e-4 |
+
+For scale: σ_e/K_d at the WP (N_c 24000, N_seg 2048) is 4.6e-5 and the
+capture half-width P/N_seg = 9.8e-3. At 20 kHz with the same N_c the
+per-block change in the motion scenario (8e-4) is ~17× the detector noise,
+so the Step 8 designs (and p = 0.8) would not carry over: at an acoustic
+rate the blocks must be much shorter in samples, and the gear-shift and
+final-stage designs redone. A 3 s run of 500 blocks would be 2.5 blocks.
+
+**Proposed acoustic preset (not run, not implemented; a new preset, the
+defaults unchanged):**
+- carrier f_Tx = f_Rx = 20 kHz (his fc);
+- OCDM chip rate 5 kHz (= his symbol rate 1/Ts), N_is = 16, N_gi = 4, so
+  one OCDM block = 20 chips = 4 ms;
+- band-limited OCDM (`signal_bl.py`) with the raised-cosine kernel,
+  roll-off 0.25: occupied band ±3.125 kHz, the same as his RRC-QPSK;
+- receiver complex baseband at 20 kHz (4 samples per chip, his fs; cyclic
+  period P = 80 samples). This needs the receiver sample rate decoupled
+  from the chip rate (today T_samp_ns = T_samp_syn in `params.py`): a new
+  parameter or wrapper, i.e. a change to an existing module (ask first).
+  Runnable without it: 1 sample per chip (5 kHz, P = 20) with the
+  Kaiser-sinc kernel (band ±2.5 kHz; the roll-off 0.25 kernel would alias
+  at 1 sample per chip);
+- block length, N_seg and the gear-shift schedule to be designed for that
+  rate (e.g. blocks of 0.1–0.25 s, 2000–5000 samples at 20 kHz); his CSB
+  window 1 s = 20000 samples = 250 OCDM blocks;
+- report Eb/N0 next to the repo's σ_D²/P_n.
+
 ### Open item (Step 9 Part B, Dec 2026): the loop is 5–12 % above its prediction
 
 The specified loop (N_c = 24000, N_seg = 2048, first order, g = 2/(1 + M),

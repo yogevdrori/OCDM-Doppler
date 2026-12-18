@@ -41,6 +41,9 @@ from .gearshift2 import (Stage2, GearConfig2, run_gearshift2,
 from .csb_socheleau import (CSBConfig, CSBResult, csb_cost, csb_grad, czt,
                             csb_grid, csb_estimate, received_stream)
 from .signal_bl import OCDMBLWaveform, OCDMBLSignal
+from .qpsk_rrc import QPSKRRCWaveform, QPSKRRCSignal, rrc
+from .channel_image import (Geometry, ImagePath, ImageChannel, image_paths,
+                            single_path_received, ebn0_noise_var)
 
 __all__ = [
     "SystemParams",
@@ -118,4 +121,14 @@ __all__ = [
     # Step 10: band-limited OCDM
     "OCDMBLWaveform",
     "OCDMBLSignal",
+    # Step 11: Socheleau's Fig. 6 setup
+    "QPSKRRCWaveform",
+    "QPSKRRCSignal",
+    "rrc",
+    "Geometry",
+    "ImagePath",
+    "ImageChannel",
+    "image_paths",
+    "single_path_received",
+    "ebn0_noise_var",
 ]
