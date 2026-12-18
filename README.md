@@ -29,6 +29,7 @@ Sources:
 | 9 | Socheleau's CSB estimator as a baseline, static Doppler: RMSE vs SNR, complexity | Parts A–D done (see *Step 9 results*); CSB-2D at 1 s not run, 1 s CSB-1D at 93/100 trials; motion scenario next |
 | 10 | band-limited OCDM model (discrete DFnT samples + Nyquist D/A kernel); validation of the key results on both models | done (see *Step 10 results*): 33 of 34 key numbers robust; Step 7 multipath σ_e/K_d at the WP ×1.21 |
 | 11 | reproduction of Socheleau's Fig. 6 (his RRC-QPSK signal, single path and image-method multipath) to validate our CSB code | done (see *Step 11 results*): single path matches (threshold within ~1 dB); image-method channels later than his Bellhop curve |
+| 12 | one equal-complexity experiment (constant Doppler): our refinement vs CSB within the same RM budget, CSB-cost tracking, early-late on CSB's cost; capture ranges | done (see *Step 12 results*) |
 
 ## Layout
 
@@ -93,6 +94,7 @@ Scripts (run from this directory; need `matplotlib` for the figures):
 | `study_bl_validation.py` | Step 10 B: `--part sens` kernel sensitivity, `--part kd` K_d0 / S-curves, `--part B` tasks T, L, G, MP on both models (raw `results/bl_raw/`; `--only`, `--procs`, `--quick`; finished tasks are skipped) |
 | `report_bl_validation.py` | Step 10 C: → `results/bandlimited_validation.md` |
 | `study_socheleau_fig6.py` | Step 11: `--part A` checks → `results/socheleau_fig6_partA.md`; `--part B` the curve (300 trials per point, raw `results/s11_raw/`, ~15 min with 4 processes) → `results/socheleau_fig6_partB.md`, `figures/fig_s11_fig6.png`; report `results/socheleau_fig6.md` |
+| `study_equal_complexity.py` | Step 12: `--part main` (300 trials per M), `--part capture`, `--part report` (via `report_equal_complexity.py`) → `results/equal_complexity.md`, raw `results/eqc_raw/` (~25 min with 4 processes) |
 | `study_cbsfs_accuracy.py` | CB-SFS sweeps over `M`, `N_seg`, harmonic index (tables below) |
 
 ## Design decisions worth knowing
@@ -1136,6 +1138,27 @@ Eb/N0 − 3.01 dB.
   CSB and our loop (Step 7's multipath did not test it); f_samp_syn = 4 MHz
   vs acoustic rates for the time-varying results (see CLAUDE.md, with a
   proposed acoustic preset, not implemented).
+
+## Step 12 results: one equal-complexity experiment
+
+Task file `tasks/step12_equal_complexity.md`; report `results/equal_complexity.md`.
+Constant Doppler, the Step 9 trials, WP (4 dB label = −0.89 dB received),
+budget B = our one-block refinement (16.5 / 19.8 RM/sample at M = 1 / 10).
+
+| method (M = 1 / M = 10) | RM/sample | RMSE at the WP | noiseless |
+|---|---|---|---|
+| ours, one-block refinement (N_seg 8192 / 32768) | 16.5 / 19.8 | 3.04e-5 / 9.75e-7 | 1.46e-5 / 3.91e-7 |
+| CSB-1D global search within B (as published, cut) | 10–18 | 3.7–4.5e-3 (78–98 % outliers) | — |
+| CSB-1D tracking, 1 iteration (our extension) | 10 | 2.47e-5 / 8.07e-7 | 1.19e-5 / 3.33e-7 |
+| early-late on CSB's cost J (our framework) | 14 | 2.46e-5 / 8.07e-7 | 1.19e-5 / 3.34e-7 |
+| full CSB-1D (Step 9, reference) | ~130 | 2.48e-5 / 8.08e-7 | 1.18e-5 / 3.33e-7 |
+
+The cost advantage comes from tracking, not from the cost function: with
+tracking, CSB's coherent cost is cheaper and ~1.2× more accurate than ours,
+with a lower noiseless floor. Our segmented cost has the wider capture range
+(one half-width P/N_seg vs J's P/L: ~3× / 7–10× at the best N_seg,
+~50× / ~500× with N_seg = 512). Idea (not run): CB-SFS gear-shift
+acquisition, then an early-late loop on J for tracking.
 
 ## Step 1 findings (CB-SFS)
 

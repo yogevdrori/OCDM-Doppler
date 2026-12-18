@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5, 7, 9 (static), 10 and 11 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7, 9 (static), 10, 11 and 12 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -609,6 +609,21 @@ implementation (plateau, dummy 3.80e-3, 0 dB value; upper threshold within
 (R_b 0.8) later than his Bellhop curve — a channel-model difference,
 hypothesis not probed (direct and surface paths of equal amplitude and
 opposite sign, ~1 symbol apart, cancelling the cyclic line in |r|²).
+
+### Step 12 (done): one equal-complexity experiment
+
+Task file `../tasks/step12_equal_complexity.md`; `../study_equal_complexity.py`
+(+ `../report_equal_complexity.py`) → `results/equal_complexity.md`, raw
+`results/eqc_raw/`. At our refinement's budget (16.5 / 19.8 RM/sample) CSB
+as published fails (global search with ≤ 2 points: dummy level, 78–98 %
+outliers), while CSB-1D tracking (1 ascent step from the previous
+estimate, 10 RM/sample) and an early-late loop on CSB's J (δ_J = 0.25·P/L,
+K_d = 2(4 − π)·L/P, checked on the S-curve; 14 RM/sample) equal the full
+CSB and are ~1.2× better than ours, with a lower noiseless floor: **the
+cost advantage is tracking, not the cost function.** Our segmented cost
+has the wider capture range (P/N_seg vs P/L). Idea, not run: CB-SFS
+acquisition, then early-late on J for tracking (needs a hand-over rule and
+a time-varying check). Capture M = 10 with 10 trials per SNR (Yogev).
 
 ### Open item (Step 11, Dec 2026): acoustic multipath can cancel the cyclic line
 
