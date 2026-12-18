@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5, 7, 9 (static) and 10 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7, 9 (static), 10 and 11 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -589,6 +589,36 @@ one Part B run (resumed; tasks skip finished files).
   first-guard samples). Only at exact sample instants (a = 0 with integer
   delays); with Doppler the instants are off-grid. The band-limited model
   (`signal_bl.py`) uses the exact discrete definition.
+
+### Step 11 (done): reproduction of Socheleau's Fig. 6
+
+Task file `../tasks/step11_socheleau_fig6.md`. New modules: `qpsk_rrc.py`
+(`QPSKRRCWaveform(Ts=0.2e-3, rolloff=0.25, fs=20e3, span=16)`: continuous
+RRC-QPSK, lazy seeded symbols, `tx`, `mean_power`, `P_samp` = Ts·fs) and
+`channel_image.py` (`Geometry`, `image_paths`, `ImageChannel(geo, v, acc,
+R_b, fc, max_db)`: image-method multipath with a moving TX, exact per-path
+delays L_p(t)/c; `single_path_received` (r = x(ψ(t))); `ebn0_noise_var`:
+σ² = P_rx·Ts·fs/(2·Eb/N0), per-sample SNR = Eb/N0 − 3.01 dB). Script
+`../study_socheleau_fig6.py --part A|B|reportB` (raw `results/s11_raw/`).
+Sign convention: his ψ = mu1·t + mu2·t² is our `csb_socheleau` ψ; our
+a = mu1 − 1 = −v/c. His grid: CSBConfig(P=4, fs=20e3, d1_frac=(1e-3/9)/
+(Ts/T), d2_frac=(1e-3/6)/(Ts/T²)) → 121 × 5. Results:
+`results/socheleau_fig6.md`. Verdict (Yogev): the single path validates the
+implementation (plateau, dummy 3.80e-3, 0 dB value; upper threshold within
+~1 dB); the image-method channels are 3–4 dB (R_b 0.3, 0.5) and > 8 dB
+(R_b 0.8) later than his Bellhop curve — a channel-model difference,
+hypothesis not probed (direct and surface paths of equal amplitude and
+opposite sign, ~1 symbol apart, cancelling the cyclic line in |r|²).
+
+### Open item (Step 11, Dec 2026): acoustic multipath can cancel the cyclic line
+
+Realistic acoustic multipath (delay spreads of tens of ms; surface-
+reflected paths of opposite sign) can cancel the cyclic line in |r|² for
+BOTH methods (CSB and our CB-SFS loop use the same feature). In Step 11 the
+image-method channels (delay spread 32.5 ms for R_b 0.5) moved CSB's
+threshold 3–8 dB later than single path. Our Step 7 multipath (exponential
+PDP, D_max = 8 samples = 2 µs at 4 MHz) did not test this regime. To be
+studied when the channel for the time-varying comparison is chosen.
 
 ### Open item (Step 11, Dec 2026): f_samp_syn = 4 MHz vs acoustic rates
 

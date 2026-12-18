@@ -28,6 +28,7 @@ Sources:
 | 8 | acquisition with a growing N_seg (gear-shifting), lock detectors | Parts A–D done (see *Step 8 results*); Part E (fall-back) not done |
 | 9 | Socheleau's CSB estimator as a baseline, static Doppler: RMSE vs SNR, complexity | Parts A–D done (see *Step 9 results*); CSB-2D at 1 s not run, 1 s CSB-1D at 93/100 trials; motion scenario next |
 | 10 | band-limited OCDM model (discrete DFnT samples + Nyquist D/A kernel); validation of the key results on both models | done (see *Step 10 results*): 33 of 34 key numbers robust; Step 7 multipath σ_e/K_d at the WP ×1.21 |
+| 11 | reproduction of Socheleau's Fig. 6 (his RRC-QPSK signal, single path and image-method multipath) to validate our CSB code | done (see *Step 11 results*): single path matches (threshold within ~1 dB); image-method channels later than his Bellhop curve |
 
 ## Layout
 
@@ -56,6 +57,8 @@ Package `ocdm_doppler/` (NumPy only):
 | `cbsfs_dc.py` | Step 7: `cost_function_dc` — CB-SFS cost with the block mean of \|y\|² removed before the CAF (`remove_dc=False` = `cbsfs.cost_function` bit for bit) |
 | `loop_tv2.py` | Step 6: `run_loop_filters` — the loop of `run_loop_profile` with filter objects (same signal, noise stream, detector call; all filters × SNRs in lockstep; `states` to continue a run exactly); `FirstOrderFilter` reproduces `run_loop_profile` bit for bit |
 | `signal_bl.py` | Step 10: band-limited OCDM, `OCDMBLWaveform(K=128, beta=6, kernel="kaiser"|"rc")`: the DFnT samples (same data and seeds as the wide model) through a Nyquist Kaiser-windowed sinc (99.9 % band ±0.4996·fs); same interface as the OCDM waveform (`tx`, `mean_power`, `autocorr`, `P_samp`); ~0.4 s per 24000 samples |
+| `qpsk_rrc.py` | Step 11: `QPSKRRCWaveform` — RRC-filtered QPSK in continuous time (Socheleau's signal: Ts 0.2 ms, roll-off 0.25, fs 20 kHz) |
+| `channel_image.py` | Step 11: image-method multipath with a moving TX (`ImageChannel`, exact per-path delays), single-path ψ channel, `ebn0_noise_var` |
 | `csb_socheleau.py` | Step 9: Socheleau's cyclostationarity-based (CSB) estimator (IEEE JOE 2025, eqs. 89–92): cost `csb_cost`, analytic gradient `csb_grad`, Bluestein `czt`, grid `csb_grid`, `csb_estimate` (grid + Barzilai–Borwein ascent; `CSBConfig` variant "2d" as published or "1d" with mu2 = 0); `received_stream` (the loop's fs stream, or an oversampled check stream) |
 
 Scripts (run from this directory; need `matplotlib` for the figures):
@@ -89,6 +92,7 @@ Scripts (run from this directory; need `matplotlib` for the figures):
 | `verify_bl.py` | Step 10 A: checks of the band-limited model (kernel defaults, same samples at a = 0, spectrum, power, interface, OTFS band) → `results/bl_partA.md` (~2.5 min) |
 | `study_bl_validation.py` | Step 10 B: `--part sens` kernel sensitivity, `--part kd` K_d0 / S-curves, `--part B` tasks T, L, G, MP on both models (raw `results/bl_raw/`; `--only`, `--procs`, `--quick`; finished tasks are skipped) |
 | `report_bl_validation.py` | Step 10 C: → `results/bandlimited_validation.md` |
+| `study_socheleau_fig6.py` | Step 11: `--part A` checks → `results/socheleau_fig6_partA.md`; `--part B` the curve (300 trials per point, raw `results/s11_raw/`, ~15 min with 4 processes) → `results/socheleau_fig6_partB.md`, `figures/fig_s11_fig6.png`; report `results/socheleau_fig6.md` |
 | `study_cbsfs_accuracy.py` | CB-SFS sweeps over `M`, `N_seg`, harmonic index (tables below) |
 
 ## Design decisions worth knowing
@@ -1109,6 +1113,29 @@ multipath WP table should be re-run with the band-limited model if used in
 the paper. Observation: band-limited WP values 5–10 % higher, noiseless
 2–6 % lower (not investigated). OTFS also exceeds ±fs/2 (99 % band
 [−0.78, +0.72]·fs; open item). From now on the band-limited model is used.
+
+## Step 11 results: reproduction of Socheleau's Fig. 6
+
+Task file `tasks/step11_socheleau_fig6.md`; report `results/socheleau_fig6.md`.
+Our Step 9 CSB code, unchanged, on his signal and parameters (RRC-QPSK,
+Ts 0.2 ms, roll-off 0.25, fc 20 kHz, fs 20 kHz, T_obs 1 s, v ~ U[−10, 10]
+m/s, acc ~ U[−1, 1] m/s², his grid 121 × 5, eq. (24), 300 trials per
+point). His ψ convention is ours (a = mu1 − 1 = −v/c); per-sample SNR =
+Eb/N0 − 3.01 dB.
+
+- **Single path validates the implementation:** plateau 5.3–5.7e-3 (his
+  5.3–5.5e-3), dummy 3.80e-3 (his ≈ 3.8e-3), 4.8e-4 at 0 dB (his ≈ 5e-4);
+  the upper threshold is 0.6–1 dB later than his reading (within figure
+  reading and Eb/N0 definition details); floor 7e-6.
+- **Image-method multipath** (our Bellhop substitute; bottom coefficient
+  R_b 0.3 / 0.5 / 0.8): thresholds 3–4 dB / 3–4 dB / > 8 dB later than his
+  curve, floors 1.5–1.9e-5 (his 7–8e-5): a channel-model difference.
+  Hypothesis (not probed): the direct and surface paths (equal amplitude,
+  opposite sign, ~1 symbol apart) cancel much of the cyclic line in |r|².
+- Open: realistic acoustic multipath may cancel the cyclic line for both
+  CSB and our loop (Step 7's multipath did not test it); f_samp_syn = 4 MHz
+  vs acoustic rates for the time-varying results (see CLAUDE.md, with a
+  proposed acoustic preset, not implemented).
 
 ## Step 1 findings (CB-SFS)
 
