@@ -30,6 +30,7 @@ Sources:
 | 10 | band-limited OCDM model (discrete DFnT samples + Nyquist D/A kernel); validation of the key results on both models | done (see *Step 10 results*): 33 of 34 key numbers robust; Step 7 multipath σ_e/K_d at the WP ×1.21 |
 | 11 | reproduction of Socheleau's Fig. 6 (his RRC-QPSK signal, single path and image-method multipath) to validate our CSB code | done (see *Step 11 results*): single path matches (threshold within ~1 dB); image-method channels later than his Bellhop curve |
 | 12 | one equal-complexity experiment (constant Doppler): our refinement vs CSB within the same RM budget, CSB-cost tracking, early-late on CSB's cost; capture ranges | done (see *Step 12 results*) |
+| 13 | time-varying Doppler at an acoustic rate (20 kHz preset), three-point (parabolic) detector | done (see *Step 13 results*) |
 
 ## Layout
 
@@ -95,6 +96,9 @@ Scripts (run from this directory; need `matplotlib` for the figures):
 | `report_bl_validation.py` | Step 10 C: → `results/bandlimited_validation.md` |
 | `study_socheleau_fig6.py` | Step 11: `--part A` checks → `results/socheleau_fig6_partA.md`; `--part B` the curve (300 trials per point, raw `results/s11_raw/`, ~15 min with 4 processes) → `results/socheleau_fig6_partB.md`, `figures/fig_s11_fig6.png`; report `results/socheleau_fig6.md` |
 | `study_equal_complexity.py` | Step 12: `--part main` (300 trials per M), `--part capture`, `--part report` (via `report_equal_complexity.py`) → `results/equal_complexity.md`, raw `results/eqc_raw/` (~25 min with 4 processes) |
+| `study_parabolic.py` (+ `report_parabolic.py`) | Step 13 C: three-point detector → `results/parabolic_detector.md` |
+| `study_acoustic_preset.py`, `study_acoustic_design.py` | Step 13 A: 20 kHz preset checks → `results/acoustic_preset.md`; Part B design → `results/acoustic_motion_design.md` |
+| `study_acoustic_motion.py` (+ `report_acoustic_motion.py`, `acoustic_profiles.py`) | Step 13 B: motion at 20 kHz (S1 ramps, S2 waves) → `results/acoustic_motion.md`, raw `results/acm_raw/` |
 | `study_cbsfs_accuracy.py` | CB-SFS sweeps over `M`, `N_seg`, harmonic index (tables below) |
 
 ## Design decisions worth knowing
@@ -1159,6 +1163,31 @@ with a lower noiseless floor. Our segmented cost has the wider capture range
 (one half-width P/N_seg vs J's P/L: ~3× / 7–10× at the best N_seg,
 ~50× / ~500× with N_seg = 512). Idea (not run): CB-SFS gear-shift
 acquisition, then an early-late loop on J for tracking.
+
+## Step 13 results: acoustic rate, motion, parabolic detector
+
+Task file `tasks/step13_acoustic_motion_parabolic.md`.
+
+- **Parabolic (three-point) detector** (`results/parabolic_detector.md`):
+  same accuracy as the DC-removed early-late detector (σ ratio 0.99), gain
+  constant 0.92 (the sinc² value) — but the DC-removed early-late gain is
+  already flat to 0 dB, so no SNR advantage; linear range 0.1–0.4 vs 0.55
+  P/N_seg, every update rejected beyond 0.5 P/N_seg (no acquisition from
+  there); bias removed by the known sinc² correction; +45 % cost.
+- **Acoustic preset** (`ocdm_doppler/presets_acoustic.py`,
+  `results/acoustic_preset.md`): 20 kHz sampling and carrier, band-limited
+  OCDM; sample-domain results identical to 4 MHz (noiseless exact); no
+  module needed changing. At 20 kHz the Doppler change per 1 s block is
+  7–23× the detector noise and sweeps 0.26–0.94 of J's main lobe.
+- **Motion at 20 kHz** (`results/acoustic_motion.md`; main metric: the
+  filtered estimate of each block): all loops lock on all profiles. At 1 s
+  blocks the first-order loop with g = 1 is the best loop (S1 4.3e-5, waves
+  4.2–5.2e-5 at the WP): averaging over blocks mostly adds lag; at 0.5 s on
+  the ramp the second order still wins (8.5e-5 vs 1.04e-4). CSB-2D (1 s
+  windows) is 16–18 % better on the waves at 240–360 vs 17 RM/sample, but
+  its bounded search (|v| ≤ 10 m/s) fails on 20–25 % of the S1 windows.
+  Hybrid (early-late on J): best on S1 at 0.5 s (7.2e-5); first-order
+  hybrid close to CSB on most waves; early hand-over diverges on fast waves.
 
 ## Step 1 findings (CB-SFS)
 

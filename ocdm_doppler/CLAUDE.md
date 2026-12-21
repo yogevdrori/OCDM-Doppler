@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5, 7, 9 (static), 10, 11 and 12 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7, 9 (static), 10, 11, 12 and 13 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -624,6 +624,29 @@ cost advantage is tracking, not the cost function.** Our segmented cost
 has the wider capture range (P/N_seg vs P/L). Idea, not run: CB-SFS
 acquisition, then early-late on J for tracking (needs a hand-over rule and
 a time-varying check). Capture M = 10 with 10 trials per SNR (Yogev).
+
+### Step 13 (done): acoustic rate, motion, parabolic detector
+
+Task file `../tasks/step13_acoustic_motion_parabolic.md`. New:
+`presets_acoustic.py` (`preset_acoustic`: f_samp_syn = f_Tx = 20 kHz, Δ =
+{0}; use with `OCDMBLWaveform`); scripts `../study_parabolic.py`,
+`../study_acoustic_preset.py`, `../study_acoustic_design.py`,
+`../study_acoustic_motion.py` (+ report_*.py, `../acoustic_profiles.py`).
+Results: `results/parabolic_detector.md`, `acoustic_preset.md`,
+`acoustic_motion_design.md`, `acoustic_motion.md`.
+
+Decisions (Yogev): main metric for motion at 0.5–1 s blocks = the
+**filtered estimate of block i** (data up to and including block i, like
+CSB's per-window estimate); the one-block prediction is also reported (it
+lags by one block, 1e-4–9e-4 here). N_c: S1 at 10000 and 20000, S2 at 20000
+only; final N_seg = analytic optimum (~0.3 N_c: 3072 / 6144). Per-block
+time limit with the band-limited model: 800 ms (2 s for 4-path multipath).
+Findings: parabolic detector no better than the DC-removed early-late one
+(narrower capture); at 1 s blocks g = 1 is the best loop (memory = lag); the
+second order pays on a ramp at 0.5 s; CSB-2D's search region |v| ≤ 10 m/s
+is a real limitation for long accelerating runs; early hand-over of the
+hybrid is unsafe on fast waves. The closed-loop excess over the linear
+prediction at 24000/2048 is a per-run, a-dependent detector bias (~3e-6).
 
 ### Open item (Step 11, Dec 2026): acoustic multipath can cancel the cyclic line
 

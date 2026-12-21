@@ -81,7 +81,12 @@ def configs(nc):
                      TimeLock(), "avg", b_init="slope", label="loop2")
     c1 = GearConfig2(acq + [Stage2(ns, d["p1"], 1, K_d0=kd0_analytic(ns, P))],
                      TimeLock(), "avg", label="loop1")
-    return c2, c1
+    out = {"loop2": c2, "loop1": c1}
+    if nc == 20000:                    # Yogev: p = 0.1 next to p = 0
+        out["loop1b"] = GearConfig2(acq + [Stage2(ns, 0.1, 1,
+                                                  K_d0=kd0_analytic(ns, P))],
+                                    TimeLock(), "avg", label="loop1 p=0.1")
+    return out
 
 
 def cb_e(y, a_hat, dp, ns):
@@ -105,7 +110,8 @@ class Hybrid:
     """Acquisition by a _State2 (loop2's configuration); after hand-over a
     second-order filter on the early-late output of J."""
 
-    def __init__(self, cfg, P_samp, early, L):
+    def __init__(self, cfg, P_samp, early, L, first=False):
+        self.first = first              # hyb1: g = 1, a1 from differences
         self.st = _State2(cfg, P_samp, 0.0, 0.0)
         self.cfg = cfg
         self.early = early
@@ -125,6 +131,14 @@ class Hybrid:
             self.on = True
             self.t_on = bi
             self.a, self.b = st.a_hat, st.b_hat
+            self.f_prev = None
+        if self.on and self.first:
+            pred = self.a                       # = last filtered estimate
+            a1T = 0.0 if self.f_prev is None else self.a - self.f_prev
+            e = j_e(z, pred, a1T, T, self.L) / (KJ * self.L / P)
+            filt = pred + e
+            self.f_prev, self.a = pred, filt
+            return pred, filt, a1T, last, True, True
         if self.on:
             pred = self.a
             e = j_e(z, self.a, self.b, T, self.L) / (KJ * self.L / P)
@@ -158,17 +172,23 @@ def _task(args):
     ws = WF.signal(p, seed)
     dp = detector_params(p, ws.P_samp)
     amps = _noise_amp(p, SNRS)
-    c2, c1 = configs(nc)
-    meths = ("loop2", "loop1", "hyb", "hyb0")
-    S = {(m, s): (_State2(c2 if m == "loop2" else c1, ws.P_samp, 0.0, 0.0)
-                  if m.startswith("loop") else
-                  Hybrid(c2, ws.P_samp, m == "hyb0", nc))
-         for m in meths for s in range(len(SNRS))}
+    cf = configs(nc)
+    loops = list(cf)
+    hybs = ["hyb", "hyb0", "hyb1"]
+    meths = tuple(loops + hybs)
+
+    def mk(m):
+        if m in cf:
+            return _State2(cf[m], ws.P_samp, 0.0, 0.0)
+        if m == "hyb1":
+            return Hybrid(cf["loop1"], ws.P_samp, False, nc, first=True)
+        return Hybrid(cf["loop2"], ws.P_samp, m == "hyb0", nc)
+    S = {(m, s): mk(m) for m in meths for s in range(len(SNRS))}
     rec = {k: np.full((len(meths), len(SNRS), nb), np.nan)
            for k in ("pred", "filt", "b")}
     stg = np.zeros((len(meths), len(SNRS), nb), int)
     dec = np.zeros((len(meths), len(SNRS), nb), bool)
-    on = np.zeros((2, len(SNRS), nb), bool)
+    on = np.zeros((len(hybs), len(SNRS), nb), bool)
     wins = {L: [] for L in sorted({nc, 20000})}
     zbuf = {s: [] for s in range(len(SNRS))}
     for bi in range(nb):
@@ -196,7 +216,7 @@ def _task(args):
                     rec["b"][mi, s, bi] = b
                     stg[mi, s, bi] = j
                     dec[mi, s, bi] = d
-                    on[mi - 2, s, bi] = onn
+                    on[mi - len(loops), s, bi] = onn
             # CSB-2D windows
             zbuf[s].append(z)
             for L in wins:
@@ -218,7 +238,7 @@ def _task(args):
                A0=prof.A(tb), **rec, stage=stg, dec=dec, on=on,
                t_on=np.array([[S[m, s].t_on if S[m, s].t_on is not None
                                else -1 for s in range(len(SNRS))]
-                              for m in ("hyb", "hyb0")]))
+                              for m in hybs]), meths=np.array(meths))
     for L, v in wins.items():
         out[f"csb_{L}"] = np.array(v, float)
         Tl = L / FS
