@@ -165,6 +165,77 @@ Least-squares sinusoid at 1/T_w fitted to the estimate and to the truth a(t) ove
 | 1 m/s, 8 s | hybrid (ours), 1st order g = 1, μ2 from differences | 0.965 | -2.6 | 0.974 | -0.0 |
 | 1 m/s, 8 s | CSB-2D, 1 s | 0.985 | +0.2 | nan | +nan |
 
+## S1 fairness fix: CSB-2D with the search region widened, and all methods on the same windows
+
+The S1 runs (20 s, |vdot| ≤ 1 m/s²) take |v| up to 30 m/s, outside Socheleau's search region |v| ≤ 10 m/s (a fault of the task design, not of CSB). (1) CSB-2D re-run on the same profiles, data and noise (checked: the |v| ≤ 10 m/s estimate of each first window equals the stored one exactly) with |v| ≤ 30 m/s (a_max = 0.02), the same grid steps (d_mu1 = Ts/(3T), d_mu2 = Ts/(2T²)) and |acc| ≤ 1 m/s². (2) Common window set: windows (blocks of N_c, or pairs of blocks for L = 20000 at N_c = 10000) that start after the lock of every loop method of that profile and SNR and whose centre has |v| ≤ 10 m/s; loops and hybrids from the existing runs (no re-run), CSB narrow and wide on the same windows. RMSE against a(t) at the window centre, SE by bootstrap over profiles.
+
+### S1, N_c = 10000 (0.5 s blocks)
+
+| method | RM/sample | SNR | RMSE, common in-bound windows ± SE | windows | RMSE, all windows (CSB) | outliers all / common (CSB) |
+|---|---|---|---|---|---|---|
+| loop, 2nd-order final stage | 17 | noiseless | 5.37e-05 ± 6.3e-06 | 699 | — | — |
+| loop, 1st-order final stage | 17 | noiseless | 6.23e-05 ± 4.7e-06 | 699 | — | — |
+| hybrid (ours, Socheleau's J), 2nd order, hand-over by rule | 17 → 22 | noiseless | 5.29e-05 ± 6.4e-06 | 699 | — | — |
+| hybrid, 2nd order, early hand-over | 17 → 22 | noiseless | 5.00e-05 ± 5.5e-06 | 699 | — | — |
+| hybrid (ours), 1st order g = 1, μ2 from differences | 17 → 22 | noiseless | 5.52e-05 ± 4.8e-06 | 699 | — | — |
+| CSB-2D, L = 10000, |v| ≤ 10 m/s (grid 21×1, BB 12.6) | 303 | noiseless | 4.25e-05 ± 1.2e-06 | 699 | 3.47e-03 | 0.162 / 0.000 |
+| CSB-2D, L = 10000, |v| ≤ 30 m/s (grid 61×1, BB 12.7) | 304 | noiseless | 4.25e-05 ± 1.2e-06 | 699 | 4.20e-05 | 0.000 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 10 m/s (grid 41×1, BB 10.4) | 278 | noiseless | 1.43e-05 ± 5.6e-07 | 346 | 3.67e-03 | 0.201 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 30 m/s (grid 121×1, BB 8.7) | 255 | noiseless | 1.43e-05 ± 5.6e-07 | 346 | 1.42e-05 | 0.000 / 0.000 |
+| loop, 2nd-order final stage | 17 | WP | 9.57e-05 ± 8.6e-06 | 699 | — | — |
+| loop, 1st-order final stage | 17 | WP | 1.11e-04 ± 1.0e-05 | 699 | — | — |
+| hybrid (ours, Socheleau's J), 2nd order, hand-over by rule | 17 → 22 | WP | 9.32e-05 ± 8.9e-06 | 699 | — | — |
+| hybrid, 2nd order, early hand-over | 17 → 22 | WP | 7.68e-05 ± 4.0e-06 | 699 | — | — |
+| hybrid (ours), 1st order g = 1, μ2 from differences | 17 → 22 | WP | 1.08e-04 ± 1.0e-05 | 699 | — | — |
+| CSB-2D, L = 10000, |v| ≤ 10 m/s (grid 21×1, BB 15.8) | 347 | WP | 9.42e-05 ± 3.1e-06 | 699 | 4.24e-03 | 0.163 / 0.000 |
+| CSB-2D, L = 10000, |v| ≤ 30 m/s (grid 61×1, BB 16.6) | 358 | WP | 9.42e-05 ± 3.1e-06 | 699 | 9.83e-05 | 0.000 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 10 m/s (grid 41×1, BB 11.3) | 292 | WP | 3.15e-05 ± 1.3e-06 | 346 | 4.37e-03 | 0.202 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 30 m/s (grid 121×1, BB 10.1) | 275 | WP | 3.15e-05 ± 1.3e-06 | 346 | 3.31e-05 | 0.000 / 0.000 |
+
+### S1, N_c = 20000 (1 s blocks)
+
+| method | RM/sample | SNR | RMSE, common in-bound windows ± SE | windows | RMSE, all windows (CSB) | outliers all / common (CSB) |
+|---|---|---|---|---|---|---|
+| loop, 2nd-order final stage | 17 | noiseless | 4.11e-05 ± 5.0e-06 | 205 | — | — |
+| loop, 1st-order final stage | 17 | noiseless | 1.76e-05 ± 9.1e-07 | 205 | — | — |
+| loop, 1st order, p = 0.1 | 17 | noiseless | 3.98e-05 ± 4.2e-06 | 205 | — | — |
+| hybrid (ours, Socheleau's J), 2nd order, hand-over by rule | 17 → 22 | noiseless | 4.11e-05 ± 5.0e-06 | 205 | — | — |
+| hybrid, 2nd order, early hand-over | 17 → 22 | noiseless | 4.78e-05 ± 7.4e-06 | 205 | — | — |
+| hybrid (ours), 1st order g = 1, μ2 from differences | 17 → 22 | noiseless | 1.82e-05 ± 1.2e-06 | 205 | — | — |
+| CSB-2D, L = 20000, |v| ≤ 10 m/s (grid 41×1, BB 10.4) | 278 | noiseless | 1.45e-05 ± 6.9e-07 | 205 | 3.67e-03 | 0.201 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 30 m/s (grid 121×1, BB 8.7) | 255 | noiseless | 1.45e-05 ± 6.9e-07 | 205 | 1.42e-05 | 0.000 / 0.000 |
+| loop, 2nd-order final stage | 17 | WP | 5.73e-05 ± 6.3e-06 | 205 | — | — |
+| loop, 1st-order final stage | 17 | WP | 4.33e-05 ± 2.4e-06 | 205 | — | — |
+| loop, 1st order, p = 0.1 | 17 | WP | 5.43e-05 ± 5.1e-06 | 205 | — | — |
+| hybrid (ours, Socheleau's J), 2nd order, hand-over by rule | 17 → 22 | WP | 5.73e-05 ± 6.3e-06 | 205 | — | — |
+| hybrid, 2nd order, early hand-over | 17 → 22 | WP | 6.40e-05 ± 8.1e-06 | 205 | — | — |
+| hybrid (ours), 1st order g = 1, μ2 from differences | 17 → 22 | WP | 4.26e-05 ± 2.4e-06 | 205 | — | — |
+| CSB-2D, L = 20000, |v| ≤ 10 m/s (grid 41×1, BB 11.4) | 292 | WP | 3.27e-05 ± 1.3e-06 | 205 | 4.73e-03 | 0.205 / 0.000 |
+| CSB-2D, L = 20000, |v| ≤ 30 m/s (grid 121×1, BB 10.2) | 276 | WP | 3.27e-05 ± 1.3e-06 | 205 | 3.38e-05 | 0.000 / 0.000 |
+
+### How the cost grows with the search region
+
+CSB-2D's coarse grid covers |mu1 − 1| ≤ |v|max/c with the step Ts/(3T), and |mu2| ≤ |acc|max/(2c) with the step Ts/(2T²). The number of mu1 points grows linearly with |v|max, the number of mu2 values with |acc|max·T². RM per sample (Step 9 Part C conventions; BB iterations fixed at 11.5, about the measured mean, so that only the grid changes):
+
+| L | \|v\|max [m/s] | \|acc\|max [m/s²] | mu1 grid points | mu2 values | grid RM/sample | BB RM/sample | total CSB-2D | loop (final stage) |
+|---|---|---|---|---|---|---|---|---|
+| 10000 | 10 | 1 | 21 | 1 | 102 | 185 | 287 | 17 |
+| 10000 | 20 | 1 | 41 | 1 | 102 | 185 | 287 | 17 |
+| 10000 | 30 | 1 | 61 | 1 | 102 | 185 | 287 | 17 |
+| 10000 | 50 | 1 | 101 | 1 | 102 | 185 | 287 | 17 |
+| 10000 | 30 | 2 | 61 | 1 | 102 | 185 | 287 | 17 |
+| 10000 | 30 | 5 | 61 | 1 | 102 | 185 | 287 | 17 |
+| 20000 | 10 | 1 | 41 | 1 | 109 | 185 | 294 | 17 |
+| 20000 | 20 | 1 | 81 | 1 | 109 | 185 | 294 | 17 |
+| 20000 | 30 | 1 | 121 | 1 | 109 | 185 | 294 | 17 |
+| 20000 | 50 | 1 | 201 | 1 | 109 | 185 | 294 | 17 |
+| 20000 | 30 | 2 | 121 | 3 | 323 | 185 | 508 | 17 |
+| 20000 | 30 | 5 | 121 | 7 | 750 | 185 | 935 | 17 |
+
+**Why (S1 fairness fix).** Widened to |v| ≤ 30 m/s, CSB-2D has no outliers on S1 any more (RMSE on all windows 3.3e-5 at 1 s, 9.8e-5 at 0.5 s, WP): its failure in the main run was the search region, not the estimator. On the common in-bound windows the narrow and wide searches give the same estimates (the extra grid points are never the maximum there), and the comparison is: 1 s — CSB-2D 3.2–3.3e-5 against 4.3e-5 for the best loop / hybrid (first order, g = 1); 0.5 s — CSB-2D 9.4e-5, the loops and hybrids 7.7e-5 (early hybrid) to 1.1e-4. So on the ramps CSB-2D with 1 s windows is ~25 % more accurate than our per-block estimators at 1 s, at 16× the cost.
+
+**Why (cost vs search region) — the expectation is only partly right.** The number of mu1 grid points grows linearly with |v|max (21 → 101 at L = 10000, 41 → 201 at L = 20000), but all of them come out of one chirp-Z transform, whose FFT length is set by L + m1 (rounded up to a power of 2). As long as m1 ≪ L the FFT length does not change, so the grid costs the same ~100 RM/sample for 10 or 50 m/s; the measured CSB-2D cost was 255–358 RM/sample for both regions, set by the BB iterations. What multiplies the cost is the acceleration range: each extra mu2 value is another CZT, and their number grows as |acc|max·T² (at L = 20000: 1 value for 1 m/s², 3 for 2 m/s², 7 for 5 m/s²). A wider region also means more candidate peaks for the global search, i.e. a higher outlier risk at low SNR (not seen at the WP here). The loop's cost per block does not depend on the speed or acceleration range: it evaluates two points around its current estimate, and its acquisition range is set by the first stage's N_seg (512: ±P/512 ≈ ±0.039, i.e. |v| up to ≈ 59 m/s) at the same cost per sample.
+
 ## Why: the main design finding
 
 **Hypothesis (Yogev): when the Doppler change per block is many times the detector noise, averaging over blocks mostly adds lag, so g = 1 wins; the remaining advantage of tracking is starting from the previous estimate instead of a 2-D search. Confirmed, with one qualification.**

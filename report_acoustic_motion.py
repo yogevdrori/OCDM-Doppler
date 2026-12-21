@@ -57,8 +57,9 @@ def eq24_block(prof, t0, T, mu1m1, mu2):
         float(np.trapezoid(psi ** 2, t))
 
 
-def rm_csb2d(L, iters):
-    d1, d2, m1, mu2s = csb_steps(L, CSBConfig(P=P, fs=FS, variant="2d"))
+def rm_csb2d(L, iters, a_max=10.0 / 1500):
+    d1, d2, m1, mu2s = csb_steps(L, CSBConfig(P=P, fs=FS, variant="2d",
+                                              a_max=a_max))
     n2 = len(mu2s)
     Lf = 1 << int(math.ceil(math.log2(L + m1 - 1)))
     czt = 2 * L + 4 * Lf * math.log2(Lf) + 4 * Lf + 6 * m1
@@ -340,12 +341,149 @@ def main(q=False):
             w(f"| {V:g} m/s, {Tw:g} s | {LAB.get(m, 'CSB-2D, 1 s')} | "
               f"{gmeas:.3f} | {ph:+.1f} | {pg:.3f} | {pp:+.1f} |")
     w("")
+    fair_section(w, q)
     for k in ("design", "s1", "s2", "hybrid", "metric", "csb"):
         w(WHY.get(k, ""))
     name = RES / ("quick/" if q else "") / "acoustic_motion.md"
     name.write_text("\n".join(out), encoding="utf-8")
     print(f"wrote {name}")
     return summ
+
+
+A_WIDE = 30.0 / 1500
+A_NARROW = 10.0 / 1500
+
+
+def fair_section(w, q=False):
+    """S1 fairness fix (Yogev): CSB-2D with |v| <= 30 m/s, and every method
+    on the same in-bound windows."""
+    raw = RES / ("quick" if q else "") / "acm_raw"
+    wraw = RES / ("quick" if q else "") / "acm_wide_raw"
+    if not any(wraw.glob("S1_*.npz")):
+        return
+    w("## S1 fairness fix: CSB-2D with the search region widened, and all "
+      "methods on the same windows\n")
+    w("The S1 runs (20 s, |vdot| ≤ 1 m/s²) take |v| up to 30 m/s, outside "
+      "Socheleau's search region |v| ≤ 10 m/s (a fault of the task design, "
+      "not of CSB). (1) CSB-2D re-run on the same profiles, data and noise "
+      "(checked: the |v| ≤ 10 m/s estimate of each first window equals the "
+      "stored one exactly) with |v| ≤ 30 m/s (a_max = 0.02), the same grid "
+      "steps (d_mu1 = Ts/(3T), d_mu2 = Ts/(2T²)) and |acc| ≤ 1 m/s². (2) "
+      "Common window set: windows (blocks of N_c, or pairs of blocks for "
+      "L = 20000 at N_c = 10000) that start after the lock of every loop "
+      "method of that profile and SNR and whose centre has |v| ≤ 10 m/s; "
+      "loops and hybrids from the existing runs (no re-run), CSB narrow and "
+      "wide on the same windows. RMSE against a(t) at the window centre, "
+      "SE by bootstrap over profiles.\n")
+    for nc in (10000, 20000):
+        fs = sorted(raw.glob(f"S1_N{nc}_*.npz"),
+                    key=lambda f: int(f.stem.split("_")[-1]))
+        if not fs:
+            continue
+        rows = {}
+        for f in fs:
+            z = np.load(f)
+            zw = np.load(wraw / f.name)
+            meths = [str(m) for m in z["meths"]]
+            T, nb = float(z["T"]), int(z["nb"])
+            cf = configs(nc)
+            last = len(cf["loop2"].stages) - 1
+            ac = z["a_c"]
+            inb = np.abs(ac) <= A_NARROW
+            for s in range(len(SNRS)):
+                kl = []
+                for mi, m in enumerate(meths):
+                    if m.startswith("loop"):
+                        ok = np.flatnonzero((z["stage"][mi, s] == last)
+                                            & z["dec"][mi, s])
+                        kl.append(ok[0] if ok.size else nb)
+                k0 = max(kl) + 1
+                sel = np.zeros(nb, bool)
+                sel[k0:] = True
+                sel &= inb
+                for mi, m in enumerate(meths):
+                    e = (z["filt"][mi, s] - ac)[sel]
+                    rows.setdefault((m, nc, s), []).append(
+                        (np.mean(e ** 2) if e.size else np.nan, e.size))
+                for L in sorted({nc, 20000}):
+                    Tl = L / FS
+                    k = L // nc
+                    for tag, src, am in (("narrow", z, A_NARROW),
+                                         ("wide", zw, A_WIDE)):
+                        c = src[f"csb_{L}"]
+                        cs = c[c[:, 0] == s]
+                        nw = cs.shape[0]
+                        tc = np.arange(nw) * Tl + Tl / 2
+                        prof = prof_of(f)[0]
+                        acw = prof.a(tc)
+                        e = cs[:, 2] + cs[:, 3] * Tl - 1 - acw
+                        # windows = blocks [j k, (j + 1) k)
+                        wsel = np.array([sel[j * k:(j + 1) * k].all()
+                                         for j in range(nw)])
+                        rows.setdefault((f"csb{L} {tag}", nc, s), []).append(
+                            (np.mean(e[wsel] ** 2) if wsel.any() else np.nan,
+                             int(wsel.sum()), float(np.mean(e ** 2)),
+                             float(np.mean(np.abs(e) > P / L)),
+                             float(np.mean(np.abs(e[wsel]) > P / L))
+                             if wsel.any() else np.nan,
+                             float(cs[:, 4].mean()), am))
+        w(f"### S1, N_c = {nc} ({nc / FS:g} s blocks)\n")
+        w("| method | RM/sample | SNR | RMSE, common in-bound windows ± SE "
+          "| windows | RMSE, all windows (CSB) | outliers all / common "
+          "(CSB) |\n|---|---|---|---|---|---|---|")
+        for key in [k for k in rows if k[1] == nc]:
+            m, _, s = key
+            v = rows[key]
+            r = boot_rms([x[0] for x in v])
+            nw = sum(x[1] for x in v)
+            if m.startswith("csb"):
+                L = int(m[3:].split()[0])
+                it = np.mean([x[5] for x in v])
+                am = v[0][6]
+                c, m1, n2 = rm_csb2d(L, it, am)
+                ra = boot_rms([x[2] for x in v])
+                oa = np.mean([x[3] for x in v])
+                oc = np.nanmean([x[4] for x in v])
+                lab = (f"CSB-2D, L = {L}, |v| ≤ {am * 1500:.0f} m/s (grid "
+                       f"{m1}×{n2}, BB {it:.1f})")
+                w(f"| {lab} | {c:.0f} | {SNL[s].split(' (')[0]} | "
+                  f"{r[0]:.2e} ± {r[1]:.1e} | {nw} | {ra[0]:.2e} | "
+                  f"{oa:.3f} / {oc:.3f} |")
+            else:
+                c = (22 * nc - 16 * nseg_for(nc) + 13) / nc
+                cs = f"{c:.0f}" if m.startswith("loop") else f"{c:.0f} → 22"
+                w(f"| {LAB[m]} | {cs} | {SNL[s].split(' (')[0]} | "
+                  f"{r[0]:.2e} ± {r[1]:.1e} | {nw} | — | — |")
+        w("")
+    # cost vs region
+    w("### How the cost grows with the search region\n")
+    w("CSB-2D's coarse grid covers |mu1 − 1| ≤ |v|max/c with the step "
+      "Ts/(3T), and |mu2| ≤ |acc|max/(2c) with the step Ts/(2T²). The "
+      "number of mu1 points grows linearly with |v|max, the number of mu2 "
+      "values with |acc|max·T². RM per sample (Step 9 Part C conventions; "
+      "BB iterations fixed at 11.5, about the measured mean, so that only "
+      "the grid changes):\n")
+    w("| L | \|v\|max [m/s] | \|acc\|max [m/s²] | mu1 grid points | mu2 "
+      "values | grid RM/sample | BB RM/sample | total CSB-2D | loop "
+      "(final stage) |\n|---|---|---|---|---|---|---|---|---|")
+    it = 11.5
+    for L in (10000, 20000):
+        for vmax, acc in ((10, 1), (20, 1), (30, 1), (50, 1), (30, 2),
+                          (30, 5)):
+            am = vmax / 1500
+            d1, d2, m1, mu2s = csb_steps(L, CSBConfig(
+                P=P, fs=FS, variant="2d", a_max=am, mu2_max=acc / 3000))
+            n2 = len(mu2s)
+            Lf = 1 << int(math.ceil(math.log2(L + m1 - 1)))
+            czt = 2 * L + 4 * Lf * math.log2(Lf) + 4 * Lf + 6 * m1
+            grid = (2 * L + n2 * czt) / L
+            bb = ((it + 1) * 14 * L + 10 * L) / L
+            ns = nseg_for(L)
+            w(f"| {L} | {vmax} | {acc} | {m1} | {n2} | {grid:.0f} | "
+              f"{bb:.0f} | {grid + bb:.0f} | "
+              f"{(22 * L - 16 * ns + 13) / L:.0f} |")
+    w("")
+    w(WHY.get("fair", ""))
 
 
 WHY.update({
@@ -437,6 +575,36 @@ WHY.update({
         "shifts. CSB-2D estimates mu2 from the window itself and stays "
         "at 4.4e-5. On S1 at 0.5 s the rule-based hybrid is the best "
         "method (7.2e-5 WP, 2.9e-5 noiseless).\n"),
+    "fair": (
+        "**Why (S1 fairness fix).** Widened to |v| ≤ 30 m/s, CSB-2D has no "
+        "outliers on S1 any more (RMSE on all windows 3.3e-5 at 1 s, "
+        "9.8e-5 at 0.5 s, WP): its failure in the main run was the search "
+        "region, not the estimator. On the common in-bound windows the "
+        "narrow and wide searches give the same estimates (the extra grid "
+        "points are never the maximum there), and the comparison is: 1 s — "
+        "CSB-2D 3.2–3.3e-5 against 4.3e-5 for the best loop / hybrid "
+        "(first order, g = 1); 0.5 s — CSB-2D 9.4e-5, the loops and "
+        "hybrids 7.7e-5 (early hybrid) to 1.1e-4. So on the ramps CSB-2D "
+        "with 1 s windows is ~25 % more accurate than our per-block "
+        "estimators at 1 s, at 16× the cost.\n\n"
+        "**Why (cost vs search region) — the expectation is only partly "
+        "right.** The number of mu1 grid points grows linearly with "
+        "|v|max (21 → 101 at L = 10000, 41 → 201 at L = 20000), but all of "
+        "them come out of one chirp-Z transform, whose FFT length is set by "
+        "L + m1 (rounded up to a power of 2). As long as m1 ≪ L the FFT "
+        "length does not change, so the grid costs the same ~100 RM/sample "
+        "for 10 or 50 m/s; the measured CSB-2D cost was 255–358 RM/sample "
+        "for both regions, set by the BB iterations. What multiplies the "
+        "cost is the acceleration range: each extra mu2 value is another "
+        "CZT, and their number grows as |acc|max·T² (at L = 20000: 1 value "
+        "for 1 m/s², 3 for 2 m/s², 7 for 5 m/s²). A wider region also "
+        "means more candidate peaks for the global search, i.e. a higher "
+        "outlier risk at low SNR (not seen at the WP here). The loop's "
+        "cost per block does not depend on the speed or acceleration "
+        "range: it evaluates two points around its current estimate, and "
+        "its acquisition range is set by the first stage's N_seg (512: "
+        "±P/512 ≈ ±0.039, i.e. |v| up to ≈ 59 m/s) at the same cost per "
+        "sample.\n"),
     "csb": (
         "**Why (cost).** CSB-2D costs 240–360 RM/sample at these windows: "
         "the CZT grid is small (21–41 mu1 values × 1 mu2 value), but every "
