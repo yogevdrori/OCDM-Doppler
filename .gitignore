@@ -226,3 +226,5 @@ desktop.ini
 # Yogev's own documents and throwaway --quick outputs
 *.docx
 results/quick/
+# Step 14 Stage 2 raw data (170 MB; kept locally, not pushed)
+results/pipe_motion_raw/
