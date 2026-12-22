@@ -94,79 +94,155 @@ Correlation of the detector error between updates j apart (open loop, â = a; wi
 | K | SNR | σ_e/K_d0 per update | ρ(1) meas / (a) / boxcar | ρ(K/2) meas / (a) / boxcar |
 |---|---|---|---|---|
 | 1 | WP | 4.01e-05 | — | — |
-| 1 | noiseless | 1.74e-05 | — | — |
-| 5 | WP | 4.18e-05 | +0.369 / +0.339 / 0.800 | -0.198 / -0.252 / 0.600 |
-| 5 | noiseless | 1.72e-05 | +0.346 / +0.339 / 0.800 | -0.206 / -0.252 / 0.600 |
-| 20 | WP | 4.14e-05 | +0.880 / +0.864 / 0.950 | -0.371 / -0.378 / 0.500 |
-| 20 | noiseless | 1.69e-05 | +0.852 / +0.864 / 0.950 | -0.314 / -0.378 / 0.500 |
+| 1 | noiseless | 1.87e-05 | — | — |
+| 5 | WP | 4.09e-05 | +0.347 / +0.339 / 0.800 | -0.225 / -0.252 / 0.600 |
+| 5 | noiseless | 1.84e-05 | +0.394 / +0.339 / 0.800 | -0.214 / -0.252 / 0.600 |
+| 20 | WP | 4.08e-05 | +0.869 / +0.864 / 0.950 | -0.357 / -0.378 / 0.500 |
+| 20 | noiseless | 1.84e-05 | +0.880 / +0.864 / 0.950 | -0.372 / -0.378 / 0.500 |
 
-Steady-state RMSE (after 10 loop time constants, per-run mean square, SE over runs) of the window-centre estimate (a_f) and the prediction, against the linear model: Var = Σ h_i h_j σ² ρ(i − j), h = impulse response of the estimate to a detector error, σ measured in open loop, ρ measured (b) or from the detector weights (a); (c) = (a) with the loop delay: the error of update n sees the mean of the loop's own estimates over the K updates spanned by its window (`h_delayed`), not only the current one. Mean = mean error of the window-centre estimate over the 3 runs (a ~ U[−1e-3, 1e-3]), ± its spread over runs / √3.
+Steady-state error (20 runs of 60 blocks, a ~ U[−1e-3, 1e-3] per run, from â = a; the first 10 loop time constants, at most a third of the run, discarded) of the window-centre estimate (a_f) and the prediction. RMSE = √(mean over runs of the per-run mean square), SE by bootstrap over runs. Split as in `parabolic_detector.md`: **bias** = rms over runs of the per-run mean error (each run has its own constant a); **fluctuation** = rms of the within-run std — the part the linear model describes. Linear model: Var = Σ h_i h_j σ² ρ(i − j), h = impulse response of the estimate to a detector error, σ measured in open loop; ρ measured (b) or from the detector weights (a); (c) = (a) with the loop delay (the error of update n sees the mean of the loop's own estimates over the K updates its window spans, `h_delayed`).
 
-| filter | K | SNR | RMSE a_f ± SE | predicted (b) / (a) / (c) delayed | mean | RMSE prediction | predicted (c) |
-|---|---|---|---|---|---|---|---|
-| 1st g=1 | 1 | WP | 4.00e-05 ± 2e-06 | 4.01e-05 / 4.01e-05 / 4.01e-05 | -2.0e-06 ± 5e-07 | 3.99e-05 | 4.01e-05 |
-| 1st g=1 | 1 | noiseless | 1.76e-05 ± 8e-07 | 1.74e-05 / 1.74e-05 / 1.74e-05 | -1.8e-06 ± 3e-07 | 1.77e-05 | 1.74e-05 |
-| 1st g=1 | 5 | WP | 2.75e-05 ± 8e-07 | 1.85e-05 / 1.80e-05 / 2.53e-05 | -2.0e-07 ± 1e-06 | 2.75e-05 | 2.53e-05 |
-| 1st g=1 | 5 | noiseless | 1.17e-05 ± 5e-07 | 7.61e-06 / 7.40e-06 / 1.04e-05 | -1.7e-07 ± 1e-07 | 1.16e-05 | 1.04e-05 |
-| 1st g=1 | 20 | WP | 3.19e-05 ± 9e-07 | 1.74e-05 / 1.68e-05 / 2.87e-05 | -9.8e-08 ± 1e-06 | 3.19e-05 | 2.87e-05 |
-| 1st g=1 | 20 | noiseless | 1.39e-05 ± 7e-07 | 7.09e-06 / 6.87e-06 / 1.17e-05 | -1.8e-07 ± 1e-07 | 1.39e-05 | 1.17e-05 |
-| 1st p=0.8 | 1 | WP | 1.27e-05 ± 5e-07 | 1.34e-05 / 1.34e-05 / 1.34e-05 | -2.6e-06 ± 8e-07 | 1.27e-05 | 1.34e-05 |
-| 1st p=0.8 | 1 | noiseless | 5.70e-06 ± 4e-07 | 5.79e-06 / 5.79e-06 / 5.79e-06 | -2.1e-06 ± 6e-07 | 5.72e-06 | 5.79e-06 |
-| 1st p=0.8 | 5 | WP | 3.73e-06 ± 5e-07 | 2.81e-06 / 2.65e-06 / 2.75e-06 | -4.2e-07 ± 7e-07 | 3.72e-06 | 2.75e-06 |
-| 1st p=0.8 | 5 | noiseless | 1.22e-06 ± 6e-08 | 1.34e-06 / 1.09e-06 / 1.13e-06 | -1.6e-07 ± 4e-08 | 1.22e-06 | 1.13e-06 |
-| 1st p=0.8 | 20 | WP | 3.65e-06 ± 4e-07 | 2.55e-06 / 2.52e-06 / 2.68e-06 | -2.2e-07 ± 7e-07 | 3.65e-06 | 2.68e-06 |
-| 1st p=0.8 | 20 | noiseless | 1.20e-06 ± 6e-08 | 1.24e-06 / 1.03e-06 / 1.09e-06 | -1.6e-07 ± 6e-08 | 1.20e-06 | 1.09e-06 |
-| 2nd cd p1=0.8 | 1 | WP | 1.19e-05 ± 9e-07 | 1.29e-05 / 1.29e-05 / 1.29e-05 | -3.3e-06 ± 1e-06 | 1.24e-05 | 1.34e-05 |
-| 2nd cd p1=0.8 | 1 | noiseless | 5.34e-06 ± 4e-07 | 5.59e-06 / 5.59e-06 / 5.59e-06 | -2.3e-06 ± 7e-07 | 5.54e-06 | 5.79e-06 |
-| 2nd cd p1=0.8 | 5 | WP | 3.43e-06 ± 6e-07 | 2.30e-06 / 2.14e-06 / 2.21e-06 | -5.8e-07 ± 8e-07 | 3.45e-06 | 2.23e-06 |
-| 2nd cd p1=0.8 | 5 | noiseless | 1.01e-06 ± 4e-08 | 1.18e-06 / 8.80e-07 / 9.09e-07 | -1.9e-07 ± 5e-08 | 1.01e-06 | 9.16e-07 |
-| 2nd cd p1=0.8 | 20 | WP | 3.35e-06 ± 5e-07 | 2.02e-06 / 2.05e-06 / 2.15e-06 | -3.6e-07 ± 7e-07 | 3.36e-06 | 2.16e-06 |
-| 2nd cd p1=0.8 | 20 | noiseless | 9.99e-07 ± 5e-08 | 1.08e-06 / 8.38e-07 / 8.78e-07 | -1.8e-07 ± 7e-08 | 1.00e-06 | 8.80e-07 |
+| filter | K | SNR | RMSE a_f ± SE | predicted (b) / (a) / (c) delayed | bias (rms of run means) | fluctuation (within-run std) | fluctuation / (c) | RMSE prediction |
+|---|---|---|---|---|---|---|---|---|
+| 1st g=1 | 1 | WP | 4.04e-05 ± 1e-06 | 4.01e-05 / 4.01e-05 / 4.01e-05 | 5.02e-06 | 4.01e-05 | 1.00 | 4.01e-05 |
+| 1st g=1 | 1 | noiseless | 1.86e-05 ± 8e-07 | 1.87e-05 / 1.87e-05 / 1.87e-05 | 2.18e-06 | 1.85e-05 | 0.99 | 1.87e-05 |
+| 1st g=1 | 5 | WP | 2.73e-05 ± 7e-07 | 1.80e-05 / 1.76e-05 / 2.47e-05 | 9.40e-07 | 2.73e-05 | 1.10 | 2.72e-05 |
+| 1st g=1 | 5 | noiseless | 1.22e-05 ± 4e-07 | 8.14e-06 / 7.93e-06 / 1.11e-05 | 2.31e-07 | 1.22e-05 | 1.10 | 1.22e-05 |
+| 1st g=1 | 20 | WP | 3.19e-05 ± 9e-07 | 1.70e-05 / 1.65e-05 / 2.82e-05 | 9.38e-07 | 3.19e-05 | 1.13 | 3.19e-05 |
+| 1st g=1 | 20 | noiseless | 1.44e-05 ± 5e-07 | 7.70e-06 / 7.47e-06 / 1.28e-05 | 2.05e-07 | 1.44e-05 | 1.13 | 1.43e-05 |
+| 1st p=0.8 | 1 | WP | 1.36e-05 ± 6e-07 | 1.34e-05 / 1.34e-05 / 1.34e-05 | 5.50e-06 | 1.24e-05 | 0.93 | 1.36e-05 |
+| 1st p=0.8 | 1 | noiseless | 5.86e-06 ± 2e-07 | 6.22e-06 / 6.22e-06 / 6.22e-06 | 2.12e-06 | 5.46e-06 | 0.88 | 5.88e-06 |
+| 1st p=0.8 | 5 | WP | 3.32e-06 ± 1e-07 | 3.20e-06 / 2.59e-06 / 2.70e-06 | 8.53e-07 | 3.21e-06 | 1.19 | 3.32e-06 |
+| 1st p=0.8 | 5 | noiseless | 1.34e-06 ± 5e-08 | 1.08e-06 / 1.17e-06 / 1.21e-06 | 2.13e-07 | 1.33e-06 | 1.09 | 1.34e-06 |
+| 1st p=0.8 | 20 | WP | 3.27e-06 ± 1e-07 | 3.13e-06 / 2.48e-06 / 2.63e-06 | 7.83e-07 | 3.17e-06 | 1.21 | 3.27e-06 |
+| 1st p=0.8 | 20 | noiseless | 1.32e-06 ± 5e-08 | 9.22e-07 / 1.12e-06 / 1.19e-06 | 1.79e-07 | 1.31e-06 | 1.10 | 1.32e-06 |
+| 2nd cd p1=0.8 | 1 | WP | 1.28e-05 ± 5e-07 | 1.29e-05 / 1.29e-05 / 1.29e-05 | 6.08e-06 | 1.13e-05 | 0.87 | 1.33e-05 |
+| 2nd cd p1=0.8 | 1 | noiseless | 5.53e-06 ± 2e-07 | 6.01e-06 / 6.01e-06 / 6.01e-06 | 2.33e-06 | 5.01e-06 | 0.83 | 5.76e-06 |
+| 2nd cd p1=0.8 | 5 | WP | 2.87e-06 ± 1e-07 | 2.83e-06 / 2.10e-06 / 2.17e-06 | 9.43e-07 | 2.71e-06 | 1.25 | 2.89e-06 |
+| 2nd cd p1=0.8 | 5 | noiseless | 1.10e-06 ± 4e-08 | 8.05e-07 / 9.43e-07 / 9.73e-07 | 2.40e-07 | 1.07e-06 | 1.10 | 1.11e-06 |
+| 2nd cd p1=0.8 | 20 | WP | 2.82e-06 ± 1e-07 | 2.79e-06 / 2.02e-06 / 2.12e-06 | 8.57e-07 | 2.69e-06 | 1.27 | 2.83e-06 |
+| 2nd cd p1=0.8 | 20 | noiseless | 1.07e-06 ± 4e-08 | 5.89e-07 / 9.11e-07 / 9.55e-07 | 1.99e-07 | 1.06e-06 | 1.10 | 1.08e-06 |
 
-**Check 3: with K > 1 and the same bandwidth in Hz, narrow loops are
-~3.5× more accurate than the block loop, and the linear model with
-correlated errors explains it; wide loops are slightly worse, because of
-the window's delay.**
+### The most accurate block estimator on the same data
 
-*Correlation.* The naive model (a sliding window, so ρ(j) = 1 − j/K) is
+Step 9's one-block refinement (g = 1 from the truth, â = a, estimate â + e/K_d0): **long** — one window of L = 180000 samples = 9 blocks, the noise-equivalent memory 1/B_L of the p = 0.8 loops (B_L = 0.111 per block), N_seg = 32768 (analytic WP optimum among N_seg ≤ L/2); **short** — one block, N_seg = 6144 (the block loop's detector). Same runs (seeds, a, data and noise) as the constant-Doppler loops above; 20 runs × 6 long windows. Analytic σ_e/K_d of the long window: 1.32e-06 (WP), 5.54e-07 (noiseless).
+
+| estimator | SNR | RMSE ± SE | bias (rms of run means) | fluctuation (within-run std) |
+|---|---|---|---|---|
+| refinement, 9 blocks, N_seg 32768 | WP | 1.42e-06 ± 8e-08 | 5.80e-07 | 1.29e-06 |
+| refinement, 1 block, N_seg 6144 | WP | 4.08e-05 ± 1e-06 | 5.55e-06 | 4.04e-05 |
+| loop 1st p=0.8, K = 1 (from the table above) | WP | 1.36e-05 ± 6e-07 | 5.50e-06 | 1.24e-05 |
+| loop 1st p=0.8, K = 5 (from the table above) | WP | 3.32e-06 ± 1e-07 | 8.53e-07 | 3.21e-06 |
+| loop 1st p=0.8, K = 20 (from the table above) | WP | 3.27e-06 ± 1e-07 | 7.83e-07 | 3.17e-06 |
+| loop 2nd cd p1=0.8, K = 1 (from the table above) | WP | 1.28e-05 ± 5e-07 | 6.08e-06 | 1.13e-05 |
+| loop 2nd cd p1=0.8, K = 5 (from the table above) | WP | 2.87e-06 ± 1e-07 | 9.43e-07 | 2.71e-06 |
+| loop 2nd cd p1=0.8, K = 20 (from the table above) | WP | 2.82e-06 ± 1e-07 | 8.57e-07 | 2.69e-06 |
+| refinement, 9 blocks, N_seg 32768 | noiseless | 7.03e-07 ± 5e-08 | 1.91e-07 | 6.76e-07 |
+| refinement, 1 block, N_seg 6144 | noiseless | 1.89e-05 ± 8e-07 | 2.00e-06 | 1.88e-05 |
+| loop 1st p=0.8, K = 1 (from the table above) | noiseless | 5.86e-06 ± 2e-07 | 2.12e-06 | 5.46e-06 |
+| loop 1st p=0.8, K = 5 (from the table above) | noiseless | 1.34e-06 ± 5e-08 | 2.13e-07 | 1.33e-06 |
+| loop 1st p=0.8, K = 20 (from the table above) | noiseless | 1.32e-06 ± 5e-08 | 1.79e-07 | 1.31e-06 |
+| loop 2nd cd p1=0.8, K = 1 (from the table above) | noiseless | 5.53e-06 ± 2e-07 | 2.33e-06 | 5.01e-06 |
+| loop 2nd cd p1=0.8, K = 5 (from the table above) | noiseless | 1.10e-06 ± 4e-08 | 2.40e-07 | 1.07e-06 |
+| loop 2nd cd p1=0.8, K = 20 (from the table above) | noiseless | 1.07e-06 ± 4e-08 | 1.99e-07 | 1.06e-06 |
+
+**The pipeline beats the short-segment block loop, but not our most
+accurate block estimator.** On the same data, the one-block refinement
+over a 9-block window (the narrow loops' memory) with N_seg = 32768 has
+1.42e-6 at the WP and 7.0e-7 noiseless — 2.0–2.3× better than the
+pipelined loops at the WP (2.8–3.3e-6) and 1.5–1.9× noiseless
+(1.1–1.3e-6) — and close to its
+analytic σ_e/K_d (1.32e-6 / 0.55e-6). *Why:* thanks to the telescoping, a
+narrow pipelined loop behaves like one long window that keeps the short
+segment: the analytic σ_e/K_d of a single 9-block window with N_seg =
+6144 is 3.0e-6, about what the pipeline reaches. What it cannot do is use
+a longer segment: N_seg is tied to the window (N_seg ≤ 0.45·N_c, here
+6144 for N_c = 20000), and for the same 9-block observation the analytic
+model gives 1.32e-6 with N_seg = 32768 against 3.0e-6 with 6144: K_d
+grows ∝ N_seg, faster than the error terms. The long-segment
+estimate, however, is a single estimate per 9 s window: it has 9 s of
+latency, assumes the Doppler constant over that window (on the S1-long
+ramps a(t) changes by 9β over it), and is not a tracker. A pipeline with a
+longer window (and so a longer N_seg) would combine both, at the price of
+the window's delay (see the wide-loop result above).
+
+### The detector error split into its parts (WP, open loop)
+
+On the same data, |y|² = z_s + z_n with z_s = |y_noiseless|² and z_n the rest (signal × noise cross term + noise²). The lag products are bilinear in z, so A = A_ss + (A_sn + A_ns) + A_nn exactly (DC removal included, recombined error = the block detector to 1e-14). Parts of e/K_d0: **noiseless** e_s (from A_ss: the data-pattern self-noise), **linear** e_lin (first order in A_sn + A_ns: signal × noise), **rest** e_quad = e − e_s − e_lin (noise × noise and the curvature of |·|). What a narrow loop sees is the mean of e over a span of B blocks (all K·B updates in it): its rms is shown for B = 1, 3, 9, with the slope s of rms ∝ B^(−s) between B = 1 and 9: s = 0.5 for errors independent from block to block (an average of B independent values), s = 1 when the sum over overlapping windows telescopes (only the ends of the span are left, whatever B). Below: the former ratio R, M = 10 blocks' worth of updates (10·K). R = Σ_j ρ(j) (the error power near zero frequency relative to white): R ≈ 1 for errors independent from update to update (K = 1: blocks do not overlap), R ≈ K for errors that only repeat over overlapping windows (a boxcar), and R → 0 for a part whose sum over overlapping windows telescopes. The bias of each part (its mean over the updates) is included in E[(mean)²], so a per-run bias keeps R up.
+
+| K | part | rms per update | rms of the B-block mean, B = 1 / 3 / 9 | slope s | R (M = 10 blocks) |
+|---|---|---|---|---|---|
+| 1 | total e | 4.08e-05 | 4.08e-05 / 2.43e-05 / 1.46e-05 | 0.47 | 1.122 |
+| 1 | noiseless e_s | 1.89e-05 | 1.89e-05 / 1.09e-05 / 5.97e-06 | 0.52 | 0.915 |
+| 1 | linear e_lin | 3.60e-05 | 3.60e-05 / 2.07e-05 / 1.17e-05 | 0.51 | 0.887 |
+| 1 | rest e_quad | 8.32e-06 | 8.32e-06 / 4.73e-06 / 2.75e-06 | 0.50 | 0.848 |
+| 5 | total e | 4.09e-05 | 1.77e-05 / 6.45e-06 / 2.72e-06 | 0.85 | 0.192 |
+| 5 | noiseless e_s | 1.85e-05 | 8.12e-06 / 2.79e-06 / 9.32e-07 | 0.99 | 0.094 |
+| 5 | linear e_lin | 3.65e-05 | 1.57e-05 / 5.41e-06 / 2.04e-06 | 0.93 | 0.172 |
+| 5 | rest e_quad | 8.03e-06 | 4.51e-06 / 2.74e-06 / 1.56e-06 | 0.48 | 1.574 |
+| 20 | total e | 4.07e-05 | 1.74e-05 / 6.46e-06 / 2.74e-06 | 0.84 | 0.693 |
+| 20 | noiseless e_s | 1.85e-05 | 7.82e-06 / 2.65e-06 / 8.74e-07 | 1.00 | 0.311 |
+| 20 | linear e_lin | 3.64e-05 | 1.52e-05 / 5.29e-06 / 2.06e-06 | 0.91 | 0.693 |
+| 20 | rest e_quad | 8.07e-06 | 4.42e-06 / 2.71e-06 / 1.55e-06 | 0.48 | 6.213 |
+
+- Linear weights d(k) = h(+δ) − h(−δ) over a window of N_c = 20000, N_seg = 6144: 100 % of the samples are within 2·N_seg of an edge and they carry 100.0 % of Σ|d|²; elsewhere max |d| = 0.0e+00 (max 0.37); |Σ_k d(k)| / Σ_k |d(k)| = 0.0e+00.
+- Linear weights d(k) = h(+δ) − h(−δ) over a window of N_c = 60000, N_seg = 6144: 41 % of the samples are within 2·N_seg of an edge and they carry 100.0 % of Σ|d|²; elsewhere max |d| = 7.3e-17 (max 0.37); |Σ_k d(k)| / Σ_k |d(k)| = 4.5e-16.
+
+**Check 3 (20 runs): with K ≥ 5 and the same bandwidth in Hz, the
+narrow loops are 4.1–4.5× more accurate than the block loop; the linear
+model with the measured correlation predicts it within 4 %.** First order
+p = 0.8: 1.36e-5 (K = 1) → 3.32e-6 / 3.27e-6 (K = 5 / 20) at the WP,
+5.9e-6 → 1.3e-6 noiseless; second order: 1.28e-5 → 2.87e-6 / 2.82e-6 and
+5.5e-6 → 1.1e-6. Predicted with the measured ρ (b): 3.20e-6 / 3.13e-6 and
+2.83e-6 / 2.79e-6. Both the bias and the fluctuation fall: the per-run bias
+from 5.5–6.1e-6 to 0.8–0.9e-6 (WP) and from 2.1–2.3e-6 to 0.2e-6
+(noiseless).
+
+*Why — the telescoping of the linear term.* In the analytic model
+(`results/analytic_sigma.md`, `analytic_sigma._terms`) the signal × noise
+part of the error is Σ_k d(k)·n(k) with weights d(k) = h(+δ)(k) − h(−δ)(k)
+over the window. Inside the window each sample enters the segment sums of
+both probes equally (the probes' phasor sums Σ_j e^{∓j2πδ(j − c)} are
+equal), so d(k) is exactly zero there: it lives only within ~2·N_seg of
+the window edges (checked: 100 % of Σ|d|² there, max |d| in the middle
+7e-17 for a 60000-sample window, Σ_k d(k) = 0 to 4e-16). With a sliding
+window each sample therefore enters with weight +h at the leading edge
+and leaves with −h at the trailing edge, and over a span of windows its
+contributions cancel: the sum of the linear errors of all windows in a
+span depends only on the samples at the two ends of the span. The split
+shows it directly (WP, same data): averaged over B blocks the linear part
+falls as B^−0.91…0.93 for K = 5 and 20 (1/B: only the span ends remain)
+against B^−0.51 for the block loop (1/√B: independent blocks), and the
+noiseless (data-pattern) part as B^−1.00 against B^−0.52. The noise ×
+noise part does not telescope (B^−0.48 for every K): it is a product of
+two noise sums, not a weighted sum of samples, so overlapping windows
+share it without cancelling. Over 9 blocks at K ≥ 5 it is 1.55e-6 of the
+total 2.7e-6 (linear 2.05e-6, data pattern 0.9e-6) against 2.75e-6 of
+1.46e-5 for the block loop: the floor the pipeline is left with.
+
+*Why the per-run bias falls.* The block loop's per-run bias (the
+a-dependent detector bias seen since Step 4) is the data-pattern error
+averaged over the run; in a block loop that average converges only as
+1/√B per independent block, and the narrow loop keeps a ~5e-6 remainder.
+The data-pattern part telescopes like the linear one (B^−1.0), so with
+overlapping windows it averages out — what remains (0.2e-6 noiseless) is
+the true detector bias.
+
+*The models.* The naive model (a sliding window, so ρ(j) = 1 − j/K) is
 wrong: the measured ρ falls faster and turns negative (K = 20: ρ(1) =
-+0.88, ρ(10) = −0.37). The detector's own per-sample weights d(k) predict
-it (+0.86, −0.38). *Why:* the early-late error is the difference of two
-probes, and its weights d(k) = h(+δ) − h(−δ) sum to zero over the window
-(the two probes see a constant noise level equally). So the sum of ρ(j)
-over all lags is ≈ 0 (0.003 for K = 5, 0.0015 for K = 20): the main
-(signal × noise) part of the detector error has almost no power at low
-frequencies. The block loop (K = 1) cannot use this, because consecutive
-blocks do not overlap and their errors are independent; with overlapping
-windows a narrow loop filter, which only passes low frequencies, removes
-most of that noise.
-
-*Narrow loops (p = 0.8, B_L = 0.11 per block).* RMSE drops from 1.27e-5
-(K = 1) to 3.7e-6 (K = 5 and 20) at the WP and from 5.7e-6 to 1.2e-6
-noiseless; the second order the same (1.19e-5 → 3.4e-6). Noiseless agrees
-with the model within ~10 %; at the WP the measurement is 1.35–1.6× above
-it (3.7e-6 vs 2.7e-6). *Why (hypothesis, not tested):* the model contains
-only the linear term; the noise × noise term of the lag product does not
-sum to zero and remains at low frequencies, and it matters only with
-noise. The per-run bias of the block loop (−2 to −3e-6 in all 3 runs, the
-a-dependent bias seen since Step 13) also falls to ≤ 6e-7 with K ≥ 5,
-consistent with it being the low-frequency part of the data-pattern
-self-noise, which the same zero-sum weights suppress.
-
-*Wide loops (g = 1 per block).* K = 5 / 20 give 2.75e-5 / 3.19e-5 at the
-WP: better than K = 1 (4.0e-5) but 1.5–1.9× above the plain model. The
-delay model (c) brings that to within 10–20 % (2.53e-5 / 2.87e-5). *Why:*
-the window spans the last K updates, so each error reflects the loop's
-own estimates averaged over K updates (a delay of ~K/2 updates). A loop
-whose response time is comparable to that delay (g = 1 per block: B_L of
-one block, i.e. it settles within about one window) reacts to its own
-delayed corrections and peaks, amplifying noise; a narrow loop (settling
-over ~10 blocks) is too slow to notice the delay.
-This sets the limit on how fast a pipelined loop can be: its bandwidth
-must stay well below 1/(window length), as for any loop with a
-measurement delay.
++0.87, ρ(10) = −0.36). The detector's own weights d(k) predict it (+0.86,
+−0.38), but they describe only the linear term, so the prediction (a)/(c)
+is 1.2–1.27× low at the WP and 1.1× noiseless; the measured ρ (b) contains
+the noise × noise term and the data pattern and predicts the WP within
+4 %. Wide loops (g = 1 per block): K = 5 / 20 give 2.73e-5 / 3.19e-5 at
+the WP, better than K = 1 (4.04e-5) but 1.5–1.9× above the model without
+delay; with the delay (the window spans the last K updates, so the loop
+sees its own corrections ~K/2 updates late) the fluctuation is within
+10–13 % of the model (c). A loop whose response time is comparable to that
+delay reacts to its own delayed corrections and amplifies noise; a narrow
+loop is too slow to notice.
 
 *Gain mapping.* B_L per update = B_L(block)/K, so the noise bandwidth in
 Hz is the same for every K (table); first order g = 2B/(1 + B), second
-order the critically damped equal-B_L design of the first-order pole
-with that B_L. Note: 3 runs × 60 blocks per case, so the SE are rough.
+order the critically damped equal-B_L design of the first-order pole with
+that B_L.
