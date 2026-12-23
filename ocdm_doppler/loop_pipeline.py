@@ -33,10 +33,24 @@ alpha_hat +- delta, early-late) run continuously on the sample stream:
                   per-update gains; K = 1 is the block loop.
 
 Estimates recorded at each update (sample index k, window centre
-k - N_c/2): the prediction a_hat used by the NCOs, the window-centre
-estimate a_f = a_hat + g1 e / K_d0 (the counterpart of the block loop's
-filtered estimate), and the estimate extrapolated to the current sample
-a_cur = a_f + b_hat (N_c/2) / N_u (second order; = a_f for first order).
+k - N_c/2): the prediction a_hat used by the NCOs, a_f = a_hat + g1 e / K_d0
+(the counterpart of the block loop's filtered estimate), b_hat (per
+update), and `cur`.
+
+Time reference (Step 14, results/pipeline_motion.md): in steady state the
+window's error is zero when the window-average of the NCO frequency equals
+a at the window centre, so a_hat (and a_f) refer to the newest sub-block,
+(K - 1)/2 updates AFTER the window centre, not to the centre. For the
+second order:
+  window-centre estimate  a_f - b_hat (K - 1) / 2
+  current-sample estimate a_f + b_hat / 2
+(both = a_f, resp. a_f + b_hat/2, at K = 1). The first order has no
+b_hat: a_f is reported as is and carries the loop's own lag
+(-(1 - g)beta/g at K = 1; zero for the mapped g = 1 design, g = 2/(K + 1)).
+NOTE: the `cur` returned by run_pipeline (and recorded by
+study_pipeline_motion.py) is a_f + b_hat (N_c/2) / N_u = a_f + b_hat K/2,
+which double-counts the slope; it is kept for reproducibility of the raw
+data, and the reports recompute both estimates from a_f and b_hat.
 
 The processing is vectorised over the N_u samples between updates (the
 NCO frequency is constant there); the arithmetic per sample is the one
