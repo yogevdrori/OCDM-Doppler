@@ -328,6 +328,8 @@ def main(q=False):
                       f"{r[1]:.0e} | {pred:.2e} | {bias:.1e} | {fl:.2e} |")
     w("")
     w(WHY.get("loop", ""))
+    import report_phase_ff
+    out.extend(report_phase_ff.section(raw))
     w(WHY.get("summary", ""))
     name = RES / ("quick/" if q else "") / "phase_detector.md"
     name.write_text("\n".join(out), encoding="utf-8")

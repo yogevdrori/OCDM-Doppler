@@ -233,6 +233,212 @@ loop, so the detector with the lower σ_e/K_d wins by the same ratio; the
 phase detector's unit gain buys nothing, since early-late is normalised
 by its K_d anyway.
 
+## 5. Addition: feedforward phase-slope estimators
+
+Module `ocdm_doppler/phase_ff.py`, script `study_phase_ff.py`; the same settings, seeds and blocks as section 2 (checked: a1 with N_s = N_seg and early-late reproduce section 2's values on the same blocks to 1e-18 / exactly). Per window: z = |y|² − mean demodulated at α̂, summed over M = ⌊N_c/N_s⌋ non-overlapping segments; φ_n = unwrap(arg R_n); **a1** = Eynard & Laot's mean of differences, **LS** = least-squares slope of φ_n (Kay); ε̂ = P/(2πN_s)·slope. Unambiguous for |ε| < P/(2N_s). Cost 8 RM/sample for every variant (|y|² 2, phasor 4, demodulation 2; O(M) per window). Analytic (`phase_ff.sigma`): per-segment phase variance S_v/(2N_s A² D²), independent segments; a1: 2σ_φ²/(M − 1)², LS: 12σ_φ²/(M(M² − 1)).
+
+### σ against SNR at ε = 0 (relative to early-late on the same blocks)
+
+**acoustic 20 kHz, N_c 20000 (1 s), N_seg 6144** (30 seeds × 10 blocks). Columns: σ/σ_EL measured (analytic in brackets); N_s, M and the unambiguous range (±m/s) in the header.
+
+| SNR label | EL σ ± SE | a1 N_s 6144 (M 3, ±2.4) | a1 N_s 3072 (M 6, ±4.9) | a1 N_s 1536 (M 13, ±9.8) | ls N_s 6144 (M 3, ±2.4) | ls N_s 3072 (M 6, ±4.9) | ls N_s 1536 (M 13, ±9.8) |
+|---|---|---|---|---|---|---|---|
+| ∞ | 1.69e-05 ± 8e-07 | 1.08 (0.90) | 1.24 (1.02) | 1.37 (1.20) | 1.08 (0.90) | 1.03 (0.86) | 0.85 (0.76) |
+| 20 | 1.75e-05 ± 8e-07 | 1.07 (0.90) | 1.22 (1.02) | 1.39 (1.20) | 1.07 (0.90) | 1.03 (0.86) | 0.86 (0.76) |
+| 15 | 1.87e-05 ± 9e-07 | 1.07 (0.90) | 1.20 (1.02) | 1.39 (1.20) | 1.07 (0.90) | 1.02 (0.86) | 0.85 (0.76) |
+| 10 | 2.23e-05 ± 1e-06 | 1.06 (0.91) | 1.18 (1.03) | 1.39 (1.22) | 1.06 (0.91) | 1.02 (0.87) | 0.86 (0.77) |
+| 7 | 2.76e-05 ± 1e-06 | 1.06 (0.93) | 1.17 (1.05) | 1.38 (1.24) | 1.06 (0.93) | 1.01 (0.89) | 0.86 (0.78) |
+| 4 | 3.87e-05 ± 2e-06 | 1.05 (0.94) | 1.15 (1.06) | 1.35 (1.25) | 1.05 (0.94) | 1.00 (0.89) | 0.86 (0.78) |
+| 2 | 5.27e-05 ± 3e-06 | 1.03 (0.92) | 1.12 (1.04) | 1.75 (1.23) | 1.03 (0.92) | 0.98 (0.88) | 1.13 (0.77) |
+| 0 | 7.88e-05 ± 4e-06 | 0.97 (0.87) | 1.06 (0.99) | 1.75 (1.16) | 0.97 (0.87) | 0.93 (0.83) | 1.22 (0.73) |
+| -3 | 1.92e-04 ± 1e-05 | 0.75 (0.64) | 1.04 (0.72) | 2.12 (0.85) | 0.75 (0.64) | 0.98 (0.61) | 2.10 (0.54) |
+| -6 | 4.42e-04 ± 3e-05 | 0.79 (0.52) | 1.20 (0.59) | 1.87 (0.70) | 0.79 (0.52) | 1.20 (0.50) | 1.97 (0.44) |
+| -10 | 6.65e-04 ± 2e-05 | 0.89 (0.84) | 1.19 (0.95) | 1.62 (1.12) | 0.89 (0.84) | 1.21 (0.80) | 1.71 (0.70) |
+
+**acoustic 20 kHz, N_c 10000 (0.5 s), N_seg 3072** (30 seeds × 10 blocks). Columns: σ/σ_EL measured (analytic in brackets); N_s, M and the unambiguous range (±m/s) in the header.
+
+| SNR label | EL σ ± SE | a1 N_s 3072 (M 3, ±4.9) | a1 N_s 1536 (M 6, ±9.8) | a1 N_s 768 (M 13, ±19.5) | ls N_s 3072 (M 3, ±4.9) | ls N_s 1536 (M 6, ±9.8) | ls N_s 768 (M 13, ±19.5) |
+|---|---|---|---|---|---|---|---|
+| ∞ | 4.99e-05 ± 2e-06 | 1.07 (0.87) | 1.11 (0.98) | 1.22 (1.16) | 1.07 (0.87) | 0.99 (0.83) | 0.84 (0.73) |
+| 20 | 5.16e-05 ± 2e-06 | 1.06 (0.87) | 1.13 (0.98) | 1.20 (1.15) | 1.06 (0.87) | 0.99 (0.83) | 0.84 (0.73) |
+| 15 | 5.51e-05 ± 2e-06 | 1.05 (0.87) | 1.14 (0.98) | 1.21 (1.16) | 1.05 (0.87) | 0.98 (0.83) | 0.84 (0.73) |
+| 10 | 6.59e-05 ± 3e-06 | 1.03 (0.88) | 1.14 (0.99) | 1.24 (1.17) | 1.03 (0.88) | 0.96 (0.84) | 0.83 (0.73) |
+| 7 | 8.22e-05 ± 4e-06 | 1.01 (0.88) | 1.12 (1.00) | 1.27 (1.18) | 1.01 (0.88) | 0.94 (0.84) | 0.83 (0.74) |
+| 4 | 1.17e-04 ± 5e-06 | 0.97 (0.87) | 1.06 (0.99) | 1.29 (1.16) | 0.97 (0.87) | 0.90 (0.83) | 0.83 (0.73) |
+| 2 | 1.66e-04 ± 8e-06 | 0.92 (0.83) | 0.98 (0.94) | 1.28 (1.11) | 0.92 (0.83) | 0.85 (0.80) | 0.82 (0.70) |
+| 0 | 2.75e-04 ± 2e-05 | 0.79 (0.71) | 0.85 (0.80) | 2.29 (0.94) | 0.79 (0.71) | 0.77 (0.68) | 2.44 (0.59) |
+| -3 | 6.62e-04 ± 6e-05 | 0.63 (0.52) | 1.25 (0.59) | 2.15 (0.70) | 0.63 (0.52) | 1.27 (0.50) | 2.34 (0.44) |
+| -6 | 1.12e-03 ± 5e-05 | 0.81 (0.58) | 1.12 (0.66) | 1.64 (0.77) | 0.81 (0.58) | 1.14 (0.56) | 1.80 (0.49) |
+| -10 | 1.22e-03 ± 5e-05 | 1.06 (1.29) | 1.30 (1.46) | 1.71 (1.72) | 1.06 (1.29) | 1.35 (1.23) | 1.84 (1.08) |
+
+**Step 12: wide model, 4 MHz, N_c 24000 (6 ms), N_seg 8192** (30 seeds × 10 blocks). Columns: σ/σ_EL measured (analytic in brackets); N_s, M and the unambiguous range (±m/s) in the header.
+
+| SNR label | EL σ ± SE | a1 N_s 8192 (M 2, ±1.8) | a1 N_s 4096 (M 5, ±3.7) | a1 N_s 2048 (M 11, ±7.3) | ls N_s 8192 (M 2, ±1.8) | ls N_s 4096 (M 5, ±3.7) | ls N_s 2048 (M 11, ±7.3) |
+|---|---|---|---|---|---|---|---|
+| ∞ | 1.36e-05 ± 7e-07 | 1.64 (1.46) | 1.19 (1.04) | 1.28 (1.17) | 1.64 (1.46) | 1.03 (0.93) | 0.86 (0.79) |
+| 20 | 1.43e-05 ± 7e-07 | 1.60 (1.44) | 1.16 (1.02) | 1.25 (1.15) | 1.60 (1.44) | 1.03 (0.91) | 0.86 (0.78) |
+| 15 | 1.54e-05 ± 7e-07 | 1.58 (1.43) | 1.14 (1.01) | 1.23 (1.14) | 1.58 (1.43) | 1.02 (0.90) | 0.86 (0.77) |
+| 10 | 1.86e-05 ± 8e-07 | 1.54 (1.42) | 1.11 (1.01) | 1.24 (1.14) | 1.54 (1.42) | 1.01 (0.90) | 0.87 (0.77) |
+| 7 | 2.31e-05 ± 1e-06 | 1.52 (1.44) | 1.09 (1.02) | 1.25 (1.15) | 1.52 (1.44) | 0.99 (0.91) | 0.87 (0.78) |
+| 4 | 3.21e-05 ± 1e-06 | 1.51 (1.46) | 1.07 (1.04) | 1.28 (1.17) | 1.51 (1.46) | 0.98 (0.93) | 0.87 (0.79) |
+| 2 | 4.28e-05 ± 2e-06 | 1.51 (1.48) | 1.05 (1.05) | 1.29 (1.18) | 1.51 (1.48) | 0.96 (0.94) | 0.88 (0.80) |
+| 0 | 6.03e-05 ± 2e-06 | 1.51 (1.48) | 1.04 (1.04) | 1.58 (1.18) | 1.51 (1.48) | 0.96 (0.93) | 1.04 (0.80) |
+| -3 | 1.17e-04 ± 6e-06 | 1.45 (1.36) | 1.32 (0.96) | 2.38 (1.09) | 1.45 (1.36) | 1.26 (0.86) | 2.34 (0.73) |
+| -6 | 2.95e-04 ± 2e-05 | 1.25 (1.01) | 1.23 (0.72) | 1.90 (0.81) | 1.25 (1.01) | 1.25 (0.64) | 1.92 (0.55) |
+| -10 | 4.86e-04 ± 2e-05 | 1.29 (1.49) | 1.27 (1.05) | 1.72 (1.19) | 1.29 (1.49) | 1.32 (0.94) | 1.76 (0.80) |
+
+**Observation 6: the least-squares phase slope with short segments
+is the most accurate estimator we have measured at ε = 0, 13–17 % below
+early-late at the WP; Eynard & Laot's own form is not.** LS with N_s =
+N_seg/4: 0.86 / 0.83 / 0.87 × early-late (ac20 / ac10 / wide) at the WP,
+0.84–0.86 noiseless; with N_s = N_seg 0.97–1.08 (acoustic) and with N_seg/2
+0.90–1.00. Eynard & Laot's mean of differences (a1) gets worse with shorter
+segments (1.06–1.35×), because it keeps only the two end segments. The new
+analytic σ (white z noise per segment, independent segments, |R| = A·D)
+is 1.1–1.25× below every measured LS value for SNR ≥ 4 dB and ranks the
+variants correctly. *Why:* a frequency estimate from a phase record is
+best done by a least-squares line through all phases (Kay): its variance
+falls as 1/M³ with the number M of segments, while the per-segment phase
+noise grows only as M (shorter segments, ∝ 1/N_s); the net gain is 1/M²
+at fixed N_c, so more, shorter segments win — until the per-segment SNR
+gets too low for unwrapping. Our lag-N sum, like a1, uses only the two
+ends of a lever (Observation 3); early-late on the lag sum has the same
+edge-only weights and so lands between them.
+
+**Observation 7: the gain disappears at low SNR.** LS N_seg/4 is 1.22× /
+2.44× early-late at 0 dB (ac20 / ac10) and > 2× at −3 dB; N_seg/2 holds to
+0 dB. *Why:* with N_s = N_seg/4 each segment phase has 4× more noise; once
+its spread approaches π/2 the unwrapping slips by 2π now and then, and a
+single slip moves the slope by a large amount (threshold effect).
+
+### σ and bias against the offset ε (feedforward from â = a − ε)
+
+Item 1: offsets in units of P/N_seg (the early-late reference is its own σ at ε = 0, where our loop keeps it). Item 2's best variant (LS, N_s = N_seg/4) and LS N_seg/2 over the S3 speed range: absolute offsets 0–5e-3 (0–7.5 m/s). Entries σ/σ_EL(ε = 0) [analytic] and bias/σ_EL.
+
+**ac20, WP** (σ_EL = 3.87e-05)
+
+| ε [P/N_seg] | ε [m/s] | a1 N_s = N_seg: σ [an.] | bias | LS N_seg/4: σ [an.] | bias |
+|---|---|---|---|---|---|
+| 0 | 0.00 | 1.05 [0.94] | -0.04 | 0.86 [0.78] | -0.06 |
+| 0.1 | 0.49 | 1.07 [0.95] | -0.04 | 0.87 [0.79] | -0.06 |
+| 0.2 | 0.98 | 1.12 [1.00] | -0.04 | 0.87 [0.79] | -0.07 |
+| 0.3 | 1.46 | 1.21 [1.09] | -0.04 | 0.88 [0.79] | -0.07 |
+| 0.4 | 1.95 | 1.35 [1.24] | -0.04 | 0.88 [0.80] | -0.07 |
+| 0.45 | 2.20 | 12.78 [1.34] | -4.67 | 0.89 [0.80] | -0.07 |
+
+**ac20, noiseless** (σ_EL = 1.69e-05)
+
+| ε [P/N_seg] | ε [m/s] | a1 N_s = N_seg: σ [an.] | bias | LS N_seg/4: σ [an.] | bias |
+|---|---|---|---|---|---|
+| 0 | 0.00 | 1.08 [0.90] | -0.02 | 0.85 [0.76] | -0.03 |
+| 0.1 | 0.49 | 1.09 [0.92] | -0.02 | 0.86 [0.76] | -0.03 |
+| 0.2 | 0.98 | 1.14 [0.97] | -0.02 | 0.86 [0.76] | -0.03 |
+| 0.3 | 1.46 | 1.22 [1.05] | -0.02 | 0.87 [0.76] | -0.02 |
+| 0.4 | 1.95 | 1.35 [1.19] | -0.01 | 0.87 [0.77] | -0.02 |
+| 0.45 | 2.20 | 1.44 [1.29] | -0.01 | 0.88 [0.77] | -0.02 |
+
+**ac20, WP, S3 speed range** (absolute offsets)
+
+| offset [m/s] | LS N_s = 3072: σ | bias | LS N_s = 1536: σ | bias | a1 N_s = 1536: σ |
+|---|---|---|---|---|---|
+| 0.0 | 1.00 | -0.08 | 0.86 | -0.06 | 1.35 |
+| 1.5 | 1.05 | -0.09 | 0.88 | -0.07 | 1.36 |
+| 3.0 | 1.20 | -0.09 | 0.91 | -0.08 | 1.39 |
+| 4.5 | 23.90 | -35.64 | 0.96 | -0.09 | 1.45 |
+| 6.0 | 15.87 | -159.36 | 1.87 | -0.19 | 2.23 |
+| 7.5 | 11.49 | -164.26 | 16.30 | -9.47 | 16.02 |
+
+**ac20, noiseless, S3 speed range** (absolute offsets)
+
+| offset [m/s] | LS N_s = 3072: σ | bias | LS N_s = 1536: σ | bias | a1 N_s = 1536: σ |
+|---|---|---|---|---|---|
+| 0.0 | 1.03 | -0.05 | 0.85 | -0.03 | 1.37 |
+| 1.5 | 1.07 | -0.06 | 0.87 | -0.02 | 1.38 |
+| 3.0 | 1.18 | -0.07 | 0.89 | -0.02 | 1.41 |
+| 4.5 | 30.69 | -12.60 | 0.93 | -0.02 | 1.46 |
+| 6.0 | 1.96 | -384.42 | 1.00 | -0.02 | 1.54 |
+| 7.5 | 3.42 | -384.45 | 1.09 | -0.02 | 1.67 |
+
+**ac10, WP** (σ_EL = 1.17e-04)
+
+| ε [P/N_seg] | ε [m/s] | a1 N_s = N_seg: σ [an.] | bias | LS N_seg/4: σ [an.] | bias |
+|---|---|---|---|---|---|
+| 0 | 0.00 | 0.97 [0.87] | +0.09 | 0.83 [0.73] | +0.03 |
+| 0.1 | 0.98 | 0.98 [0.89] | +0.12 | 0.83 [0.73] | +0.04 |
+| 0.2 | 1.95 | 1.03 [0.93] | +0.15 | 0.84 [0.73] | +0.04 |
+| 0.3 | 2.93 | 1.12 [1.02] | +0.19 | 0.85 [0.74] | +0.05 |
+| 0.4 | 3.91 | 4.76 [1.15] | -0.69 | 0.86 [0.74] | +0.05 |
+| 0.45 | 4.39 | 13.15 [1.25] | -9.81 | 0.86 [0.75] | +0.05 |
+
+**ac10, noiseless** (σ_EL = 4.99e-05)
+
+| ε [P/N_seg] | ε [m/s] | a1 N_s = N_seg: σ [an.] | bias | LS N_seg/4: σ [an.] | bias |
+|---|---|---|---|---|---|
+| 0 | 0.00 | 1.07 [0.87] | +0.07 | 0.84 [0.73] | +0.07 |
+| 0.1 | 0.98 | 1.08 [0.88] | +0.07 | 0.84 [0.73] | +0.07 |
+| 0.2 | 1.95 | 1.12 [0.93] | +0.08 | 0.84 [0.73] | +0.07 |
+| 0.3 | 2.93 | 1.20 [1.01] | +0.08 | 0.84 [0.73] | +0.07 |
+| 0.4 | 3.91 | 1.32 [1.15] | +0.08 | 0.84 [0.74] | +0.07 |
+| 0.45 | 4.39 | 9.07 [1.24] | -1.22 | 0.85 [0.74] | +0.07 |
+
+**ac10, WP, S3 speed range** (absolute offsets)
+
+| offset [m/s] | LS N_s = 1536: σ | bias | LS N_s = 768: σ | bias | a1 N_s = 768: σ |
+|---|---|---|---|---|---|
+| 0.0 | 0.90 | +0.08 | 0.83 | +0.03 | 1.29 |
+| 1.5 | 0.91 | +0.10 | 0.83 | +0.04 | 1.30 |
+| 3.0 | 0.94 | +0.11 | 0.85 | +0.05 | 1.32 |
+| 4.5 | 0.99 | +0.13 | 0.86 | +0.05 | 1.34 |
+| 6.0 | 2.22 | -0.04 | 0.88 | +0.06 | 1.37 |
+| 7.5 | 9.35 | -3.92 | 1.22 | +0.02 | 1.75 |
+
+**ac10, noiseless, S3 speed range** (absolute offsets)
+
+| offset [m/s] | LS N_s = 1536: σ | bias | LS N_s = 768: σ | bias | a1 N_s = 768: σ |
+|---|---|---|---|---|---|
+| 0.0 | 0.99 | +0.06 | 0.84 | +0.07 | 1.22 |
+| 1.5 | 1.00 | +0.07 | 0.84 | +0.07 | 1.22 |
+| 3.0 | 1.02 | +0.07 | 0.84 | +0.07 | 1.23 |
+| 4.5 | 1.06 | +0.07 | 0.85 | +0.07 | 1.24 |
+| 6.0 | 1.12 | +0.07 | 0.85 | +0.07 | 1.26 |
+| 7.5 | 1.21 | +0.06 | 0.86 | +0.07 | 1.28 |
+
+**Observation 8: away from the line the feedforward estimators
+lose accuracy as the main lobe predicts, and with long segments they fail
+at their unambiguous limit.** Offsets in units of P/N_seg (item 1): a1 with
+N_s = N_seg rises from 1.05× to 1.35× early-late at ε = 0.4·P/N_seg
+(WP; noiseless 1.08 → 1.44× at 0.45) following the analytic 1/D(ε) growth
+within the same ~1.1 factor as at ε = 0, and at 0.45·P/N_seg it already
+fails at the WP (12.8×, bias −4.7·σ_EL): noise pushes the per-segment
+phase step past π, so it wraps before its nominal limit of 0.5·P/N_seg
+(ac10: already at 0.4·P/N_seg, 4.8×).
+LS N_seg/4 stays at 0.86–0.89× over the whole item-1 range. Over the S3 speeds (absolute offsets 0–7.5 m/s from the
+nominal scale): LS N_seg/4 at ac10 (N_s = 768, unambiguous ±19.5 m/s) stays
+at 0.83–0.88× early-late up to 6 m/s; at ac20 (N_s = 1536, ±9.8 m/s)
+0.86–0.96× up to 4.5 m/s and 1.87× at 6 m/s; LS N_seg/2 fails beyond its
+±4.9 m/s at ac20 (at 4.5 m/s already; wraps: errors of ~P/N_s). Bias ≤ 0.1·σ everywhere inside
+the range. *Why:* the segment projection falls as the Dirichlet main lobe
+D(ε·N_s/P), so the per-segment SNR drops with the offset; short segments
+have a wide lobe and keep it; at ac20 with 6 m/s the per-segment SNR is
+already low at the WP and a few unwrapping slips appear (the noiseless
+column is still 1.00×).
+
+### Summary of the addition (against the stop condition)
+
+- The best feedforward phase estimator is the **least-squares phase slope
+  over short segments (N_s = N_seg/4, 13 segments per window)**, 8
+  RM/sample (half of early-late's 17.1).
+- At the WP over the S3 speeds (0–6 m/s offsets from the nominal scale),
+  **N_c 10000 (N_s 768): 0.83–0.88× early-late (12–17 % better), bias ≤
+  0.06·σ**; **N_c 20000 (N_s 1536): 0.86–0.96× up to 4.5 m/s, 1.87× at
+  6 m/s** (unwrapping slips). Tracking (from the previous window, ε ≈ 0)
+  it is 0.83–0.87× at the WP in all three settings.
+- It loses to early-late below ~2 dB (threshold effect: 1.2–2.4× at 0 dB).
+- Against the stop rule ("beats early-late by more than ~15 % at the WP
+  over the S3 speed range"): **borderline** — about 15 % at N_c 10000 over
+  the whole range, less at N_c 20000 and not at 6 m/s. Reported for a
+  decision before Part B.
+
 ## Summary and recommendation for Part B
 
 - **The phase-difference detector (A2) is clearly worse than early-late in
