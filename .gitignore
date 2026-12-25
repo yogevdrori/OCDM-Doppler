@@ -228,3 +228,7 @@ desktop.ini
 results/quick/
 # Step 14 Stage 2 raw data (170 MB; kept locally, not pushed)
 results/pipe_motion_raw/
+# Step 15 Part B raw data (~60 MB; local only). Step 12 files in the same folder stay tracked.
+results/eqc_raw/S3_*
+results/eqc_raw/S4_*
+results/eqc_raw/W_*

@@ -123,6 +123,15 @@ class Taken:
         return pred, filt
 
 
+def j_err(z, a_hat, b_hat, T, L):
+    """Step 13's j_e, with e = 0 when J+ + J- = 0 (a noiseless dropout:
+    no signal at all), as error_from_costs does for our detector."""
+    try:
+        return j_e(z, a_hat, b_hat, T, L)
+    except ZeroDivisionError:
+        return 0.0
+
+
 class JLoop:
     """Early-late on J (Step 12/13), started from the CSB-2D estimate of the
     first window: order 1 = g = 1 with the slope from differences (Step 13
@@ -139,12 +148,12 @@ class JLoop:
         if self.order == 1:
             pred = self.a
             a1T = 0.0 if self.f_prev is None else self.a - self.f_prev
-            e = j_e(z, pred, a1T, T, self.L) / (KJ * self.L / P)
+            e = j_err(z, pred, a1T, T, self.L) / (KJ * self.L / P)
             filt = pred + e
             self.f_prev, self.a = pred, filt
             return pred, filt
         pred = self.a
-        e = j_e(z, self.a, self.b, T, self.L) / (KJ * self.L / P)
+        e = j_err(z, self.a, self.b, T, self.L) / (KJ * self.L / P)
         self.b += self.g2 * e
         filt = self.a + self.g1 * e
         self.a = self.a + self.b + self.g1 * e
