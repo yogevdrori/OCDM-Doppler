@@ -72,7 +72,7 @@ while early-late, like the lag-sum phase, sees only the window edges.
 
 **2. Below it, the LS-phase loop breaks down, 1–2 dB earlier at N_c 10000:**
 1.1–1.4× early-late at 0 dB (N_c 20000) and 1.1× at 2 dB / 1.9–2.1× at 0
-dB (N_c 10000), 2.4–5.2× at −3 / −6 dB, with outliers and loss of lock
+dB (N_c 10000), 2.0–5.2× at −3 / −6 dB, with outliers and loss of lock
 (up to 483 blocks at −6 dB, g = 1) where early-late has none or far
 fewer. *Why:* each segment is N_seg/4 long, so its phase has 4× the noise
 variance of a full segment; once the per-segment phase noise approaches
