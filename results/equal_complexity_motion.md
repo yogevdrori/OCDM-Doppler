@@ -877,3 +877,101 @@ Best filter per family. Budget 1 = our EL block loop (17.1 RM/sample), budget 2 
   all-zero window (noiseless dropout) — handled in the runner (e = 0, the
   convention of our detector); the J loop's start slope used a wrong unit
   at N_c 10000 (start-up only).
+
+## Freeze-on-dropout rule (S4, N_c = 20000)
+
+Runner `study_freeze_s4.py`, module `ocdm_doppler/dropout_freeze.py`, design `results/letter_batch_design.md`. **Rule:** a window is flagged as a dropout when its energy mean |y|² falls below 0.9 × its running level (exponential average, α = 0.1, of the unflagged windows) — blind, no extra multiplications. While flagged, first-order loops keep â, second-order loops keep b̂ and extrapolate (â += b̂), EL on J holds its estimate. Each loop is run without (free) and with the rule (frozen) on the same data, taken over at lock from the shared EL gear-shift acquisition; the free loops reproduce Part B (≤ 4e-16). S4 as in Part B, **100 profiles per D** (the first 50 are Part B's). Never = no 5-block stretch below the threshold until the end of the run, ± its SE √(f(1 − f)/n) and (count/n); out = above the threshold at the first clean block; RMSE after = after the dropout, for the profiles that re-lock (P/2N_seg) / all.
+
+Gate on all S4 runs: false alarms on normal windows (not touching a dropout) / detection of windows fully inside a dropout:
+
+| SNR | false alarms | detected |
+|---|---|---|
+| WP | 0 / 16700 (0.0e+00) | 400 / 400 (1.000) |
+| −2 dB | 0 / 16700 (0.0e+00) | 400 / 400 (1.000) |
+| noiseless | 0 / 16700 (0.0e+00) | 400 / 400 (1.000) |
+
+### D = 1 s (100 profiles)
+
+| loop | SNR | never re-locked (P/2N_seg): free | frozen | never (P/2L): free / frozen | out at the end: free / frozen | mean re-lock time of those out [s]: free / frozen | RMSE after (re-locked / all): free | frozen |
+|---|---|---|---|---|---|---|---|---|
+| our EL loop, 1st order (g = 1) | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.98e-05 / 3.98e-05 | 3.99e-05 / 3.99e-05 |
+| our EL loop, 1st order (g = 1) | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 1.44e-04 / 1.44e-04 | 1.38e-04 / 1.38e-04 |
+| our EL loop, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 4.93e-05 / 4.93e-05 | 5.38e-05 / 5.38e-05 |
+| our EL loop, 2nd order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 1.19e-04 / 1.19e-04 | 1.15e-04 / 1.15e-04 |
+| our hybrid LS/EL, 1st order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.38e-05 / 3.38e-05 | 3.38e-05 / 3.38e-05 |
+| our hybrid LS/EL, 1st order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 1.38e-04 / 1.38e-04 | 1.34e-04 / 1.34e-04 |
+| our hybrid LS/EL, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 4.54e-05 / 4.54e-05 | 5.08e-05 / 5.08e-05 |
+| our hybrid LS/EL, 2nd order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 1.16e-04 / 1.16e-04 | 1.12e-04 / 1.12e-04 |
+| our LS-phase loop, 1st order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.38e-05 / 3.38e-05 | 3.38e-05 / 3.38e-05 |
+| our LS-phase loop, 1st order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.08e-04 / 3.08e-04 | 3.03e-04 / 3.03e-04 |
+| our LS-phase loop, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 6.71e-05 / 6.71e-05 | 5.11e-05 / 5.11e-05 |
+| our LS-phase loop, 2nd order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.03 / 0.00 | 1.0 / — | 2.85e-04 / 2.85e-04 | 2.69e-04 / 2.69e-04 |
+| EL on J, g = 1 | WP | 0.01 ± 0.01 (1/100) | 0.00 ± 0.00 (0/100) | 0.02 / 0.01 | 0.00 / 0.00 | — / — | 1.67e-04 / 2.24e-04 | 2.04e-04 / 2.04e-04 |
+| EL on J, g = 1 | −2 dB | 0.03 ± 0.02 (3/100) | 0.00 ± 0.00 (0/100) | 0.06 / 0.02 | 0.01 / 0.00 | 12.0 / — | 3.48e-04 / 5.56e-04 | 2.60e-04 / 2.60e-04 |
+
+### D = 2 s (100 profiles)
+
+| loop | SNR | never re-locked (P/2N_seg): free | frozen | never (P/2L): free / frozen | out at the end: free / frozen | mean re-lock time of those out [s]: free / frozen | RMSE after (re-locked / all): free | frozen |
+|---|---|---|---|---|---|---|---|---|
+| our EL loop, 1st order (g = 1) | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 4.10e-05 / 4.10e-05 | 3.99e-05 / 3.99e-05 |
+| our EL loop, 1st order (g = 1) | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.01 / 0.00 | 7.0 / — | 2.70e-04 / 2.70e-04 | 1.39e-04 / 1.39e-04 |
+| our EL loop, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 6.78e-05 / 6.78e-05 | 5.71e-05 / 5.71e-05 |
+| our EL loop, 2nd order | −2 dB | 0.02 ± 0.01 (2/100) | 0.00 ± 0.00 (0/100) | 0.02 / 0.00 | 0.02 / 0.00 | — / — | 1.35e-04 / 2.36e-03 | 1.19e-04 / 1.19e-04 |
+| our hybrid LS/EL, 1st order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.39e-05 / 3.39e-05 | 3.39e-05 / 3.39e-05 |
+| our hybrid LS/EL, 1st order | −2 dB | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.01 / 0.00 | 7.0 / — | 2.68e-04 / 2.68e-04 | 1.35e-04 / 1.35e-04 |
+| our hybrid LS/EL, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 5.89e-05 / 5.89e-05 | 5.40e-05 / 5.40e-05 |
+| our hybrid LS/EL, 2nd order | −2 dB | 0.02 ± 0.01 (2/100) | 0.00 ± 0.00 (0/100) | 0.02 / 0.00 | 0.02 / 0.00 | — / — | 1.31e-04 / 2.36e-03 | 1.16e-04 / 1.16e-04 |
+| our LS-phase loop, 1st order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.39e-05 / 3.39e-05 | 3.39e-05 / 3.39e-05 |
+| our LS-phase loop, 1st order | −2 dB | 0.01 ± 0.01 (1/100) | 0.00 ± 0.00 (0/100) | 0.01 / 0.00 | 0.03 / 0.00 | 1.5 / — | 3.11e-04 / 1.02e-03 | 2.87e-04 / 2.87e-04 |
+| our LS-phase loop, 2nd order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 9.93e-05 / 9.93e-05 | 5.62e-05 / 5.62e-05 |
+| our LS-phase loop, 2nd order | −2 dB | 0.01 ± 0.01 (1/100) | 0.00 ± 0.00 (0/100) | 0.01 / 0.00 | 0.10 / 0.04 | 2.6 / 1.2 | 4.50e-04 / 3.52e-03 | 2.79e-04 / 2.79e-04 |
+| EL on J, g = 1 | WP | 0.03 ± 0.02 (3/100) | 0.03 ± 0.02 (3/100) | 0.09 / 0.17 | 0.04 / 0.07 | 7.5 / 8.0 | 4.53e-04 / 7.23e-04 | 6.17e-04 / 6.81e-04 |
+| EL on J, g = 1 | −2 dB | 0.05 ± 0.02 (5/100) | 0.04 ± 0.02 (4/100) | 0.12 / 0.07 | 0.08 / 0.01 | 8.7 / 6.0 | 5.24e-04 / 8.58e-04 | 3.84e-04 / 5.45e-04 |
+
+### D = 4 s (100 profiles)
+
+| loop | SNR | never re-locked (P/2N_seg): free | frozen | never (P/2L): free / frozen | out at the end: free / frozen | mean re-lock time of those out [s]: free / frozen | RMSE after (re-locked / all): free | frozen |
+|---|---|---|---|---|---|---|---|---|
+| our EL loop, 1st order (g = 1) | WP | 0.02 ± 0.01 (2/100) | 0.00 ± 0.00 (0/100) | 0.02 / 0.00 | 0.04 / 0.00 | 5.5 / — | 3.65e-04 / 7.74e-04 | 4.02e-05 / 4.02e-05 |
+| our EL loop, 1st order (g = 1) | −2 dB | 0.02 ± 0.01 (2/99) | 0.00 ± 0.00 (0/99) | 0.02 / 0.00 | 0.03 / 0.00 | 1.0 / — | 1.60e-04 / 6.97e-04 | 1.40e-04 / 1.40e-04 |
+| our EL loop, 2nd order | WP | 0.06 ± 0.02 (6/100) | 0.00 ± 0.00 (0/100) | 0.06 / 0.00 | 0.09 / 0.00 | 1.3 / — | 1.45e-04 / 2.90e-03 | 6.62e-05 / 6.62e-05 |
+| our EL loop, 2nd order | −2 dB | 0.07 ± 0.03 (7/99) | 0.00 ± 0.00 (0/99) | 0.07 / 0.00 | 0.11 / 0.01 | 6.2 / 9.0 | 4.87e-04 / 3.01e-03 | 2.98e-04 / 2.98e-04 |
+| our hybrid LS/EL, 1st order | WP | 0.00 ± 0.00 (0/100) | 0.00 ± 0.00 (0/100) | 0.00 / 0.00 | 0.00 / 0.00 | — / — | 3.38e-05 / 3.38e-05 | 3.39e-05 / 3.39e-05 |
+| our hybrid LS/EL, 1st order | −2 dB | 0.02 ± 0.01 (2/99) | 0.00 ± 0.00 (0/99) | 0.02 / 0.00 | 0.02 / 0.00 | — / — | 1.44e-04 / 7.02e-04 | 1.35e-04 / 1.35e-04 |
+| our hybrid LS/EL, 2nd order | WP | 0.01 ± 0.01 (1/100) | 0.00 ± 0.00 (0/100) | 0.01 / 0.00 | 0.01 / 0.00 | — / — | 8.77e-05 / 3.12e-03 | 6.11e-05 / 6.11e-05 |
+| our hybrid LS/EL, 2nd order | −2 dB | 0.04 ± 0.02 (4/99) | 0.00 ± 0.00 (0/99) | 0.04 / 0.00 | 0.08 / 0.00 | 3.0 / — | 3.33e-04 / 2.33e-03 | 1.29e-04 / 1.29e-04 |
+| our LS-phase loop, 1st order | WP | 0.01 ± 0.01 (1/100) | 0.00 ± 0.00 (0/100) | 0.01 / 0.00 | 0.02 / 0.00 | 1.0 / — | 1.04e-04 / 1.24e-03 | 3.39e-05 / 3.39e-05 |
+| our LS-phase loop, 1st order | −2 dB | 0.01 ± 0.01 (1/99) | 0.00 ± 0.00 (0/99) | 0.02 / 0.01 | 0.09 / 0.01 | 1.4 / 1.0 | 4.28e-04 / 1.08e-03 | 3.07e-04 / 3.07e-04 |
+| our LS-phase loop, 2nd order | WP | 0.07 ± 0.03 (7/100) | 0.00 ± 0.00 (0/100) | 0.07 / 0.00 | 0.11 / 0.00 | 1.0 / — | 1.71e-04 / 6.45e-03 | 6.30e-05 / 6.30e-05 |
+| our LS-phase loop, 2nd order | −2 dB | 0.10 ± 0.03 (10/99) | 0.01 ± 0.01 (1/99) | 0.12 / 0.03 | 0.28 / 0.06 | 2.1 / 1.4 | 5.65e-04 / 9.51e-03 | 3.04e-04 / 2.00e-03 |
+| EL on J, g = 1 | WP | 0.05 ± 0.02 (5/100) | 0.08 ± 0.03 (8/100) | 0.18 / 0.25 | 0.08 / 0.08 | 4.0 / 5.8 | 6.48e-04 / 7.79e-04 | 6.72e-04 / 7.99e-04 |
+| EL on J, g = 1 | −2 dB | 0.09 ± 0.03 (9/99) | 0.06 ± 0.02 (6/99) | 0.18 / 0.14 | 0.11 / 0.10 | 8.7 / 7.4 | 6.18e-04 / 9.31e-04 | 5.44e-04 / 7.81e-04 |
+
+### Freeze rule: observations
+
+**11. With the freeze rule our loops always re-lock; without it they
+miss up to 7–10 of 100 after 4 s dropouts. EL on J does not gain.**
+Never re-locked at P/(2N_seg), free → frozen, D = 4 s: our EL loop 2 → 0
+(1st order) and 6 → 0 / 7 → 0 (2nd order, WP / −2 dB), hybrid 0 → 0 /
+2 → 0 (1st) and 1 → 0 / 4 → 0 (2nd), LS-phase loop 1 → 0 (1st) and 7 → 0
+/ 10 → 1 (2nd), out of 100 (99 at −2 dB); at D = 1–2 s all our loops
+are at 0 frozen (free: up to 2). EL on J: 5 → 8 (WP) and 9 → 6 (−2 dB)
+at D = 4 s, 3 → 3 and 5 → 4 at D = 2 s — no significant change (SE ~0.02–
+0.03). After the dropout the frozen loops are back to their normal
+accuracy (RMSE after, D = 4 s, WP: EL 4.0e-5 / 6.6e-5, hybrid 3.4e-5 /
+6.1e-5, LS 3.4e-5 / 6.3e-5 for first / second order, against up to
+2.9e-3–6.5e-3 over all profiles without the rule). The gate had **0 false
+alarms in 16 700 normal windows per SNR** (noiseless, WP, −2 dB) and
+flagged all 400 windows fully inside a dropout. *Why:* without the rule
+the loop keeps updating on noise: our early-late error on pure noise is
+of order 0.5, a random step of ~1e-3 per window, and the second-order
+loops also accumulate it in b̂ — after four such windows the estimate can
+be past the pull-in (±1.1·P/N_seg = 3.6e-3). Frozen, the first-order loop
+keeps its last estimate and the second order extrapolates the
+acceleration, so at the end of the dropout the error is only the truth's
+change during it (≤ vdot·D/c = 1.3e-3), well inside our pull-in — the
+loop pulls back in. For EL on J the same change exceeds its pull-in
+(±0.75·P/L = 7.5e-4) whether or not it is frozen: its failures are the
+narrow lobe, not the noise walk. This is the pull-in advantage in its
+cleanest form: with a blind, free dropout rule, a detector with the wider
+pull-in recovers from every dropout here, the narrow one does not.

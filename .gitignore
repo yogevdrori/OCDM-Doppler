@@ -232,3 +232,5 @@ results/pipe_motion_raw/
 results/eqc_raw/S3_*
 results/eqc_raw/S4_*
 results/eqc_raw/W_*
+# Step 15 freeze-rule raw data (~8 MB; local only)
+results/freeze_raw/

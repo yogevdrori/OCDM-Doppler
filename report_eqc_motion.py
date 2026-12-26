@@ -535,6 +535,9 @@ def main(q=False):
               f"{fr(rs[m, 1]['all'])} | {fr(rs[m, 2]['all'])} |")
     w("")
     w(WHY.get("summary", ""))
+    if not q:
+        import report_freeze
+        out.extend(report_freeze.section())
     name = RES / ("quick/" if q else "") / "equal_complexity_motion.md"
     name.parent.mkdir(parents=True, exist_ok=True)
     name.write_text("\n".join(out), encoding="utf-8")
