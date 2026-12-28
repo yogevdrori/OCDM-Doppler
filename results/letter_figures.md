@@ -1,7 +1,8 @@
 # Step 15 Part C: figures for the Letter
 
 All figures in `results/figures/letter/` as PDF (vector) and PNG (300 dpi
-preview), IEEE single column 3.5 × 2.6 in, smallest text 7 pt. Each figure's
+preview), IEEE single column 3.5 × 2.6 in (figure 1: two panels, 3.5 × 4.6
+in), smallest text 7 pt. Each figure's
 data is in a CSV next to it; `make_letter_figures.py` redraws every figure
 from the CSVs only; `export_letter_data.py` writes the CSVs from the raw
 data (`study_letter_data.py` → `results/letter_raw/` for figures 1–3; Part B
@@ -31,27 +32,36 @@ One colour, marker and line style per method in every figure:
 
 ## Figure 1 — `fig1_scurves`
 
-**Noiseless S-curves of the three detectors, in absolute ε = a − â.**
-Early-late on our segmented cost (N_seg = 6144) and the least-squares phase
-slope over N_s = 1536 segments are our detectors; early-late on J (L =
-20000) is our loop framework on Socheleau's cost. Each normalised to unit
-slope at ε = 0 (e/K_d); mean over 4 seeds × 3 blocks; dotted: e = ε.
-Dashed verticals: ±P/L (the main lobe of J), ±P/N_seg (ours), ±P/(2N_s)
-(the LS-phase unambiguous range). The pull-in of our early-late is
+**Noiseless S-curves of the three detectors, in absolute ε = a − â:
+(a) over ±8e-3, (b) zoomed to ±2e-3.** Early-late on our segmented cost
+(N_seg = 6144) and the least-squares phase slope over N_s = 1536 segments
+are our detectors; early-late on J (L = 20000) is our loop framework on
+Socheleau's cost. Each normalised to unit slope at ε = 0 (e/K_d); mean over
+4 seeds × 3 blocks, ε step 1e-4; dotted: e = ε. Dashed verticals: (a) ±P/L
+(the main lobe of J), ±P/N_seg (ours), ±P/(2N_s) (the LS-phase unambiguous
+range); (b) ±P/(2L) and ±P/L. The zoom shows J's main lobe: linear only up
+to ~±0.5·P/L = ±5e-4, its extrema at ±0.75·P/L, and false zero crossings
+(with the wrong slope sign beyond them) from ~±P/L on, where our two
+detectors are still on their linear part. The pull-in of our early-late is
 ±1.1·P/N_seg = ±3.6e-3, L/N_seg = 3.3× that of J (±0.75·P/L = ±7.5e-4); the
 LS phase is linear up to its wrap at ±P/(2N_s) = ±6.5e-3, 9× J's range.
 
 ## Figure 2 — `fig2_error_vs_snr`
 
-**Steady-state RMSE of â vs SNR at constant Doppler** (left axis), and the
-normalised error RMSE/|a| at |v| = 1 m/s, |a| = 6.7e-4 (right axis); top
-axis: received SNR. All loops run at **g = 1 (one estimate per window)**,
-started at â = a, a ~ U[−1e-3, 1e-3] per seed, 20 seeds × 25 scored windows;
-the pipeline uses K = 5 updates per window at the same noise bandwidth in Hz.
-Black: analytic σ_e/K_d of early-late (`analytic_sigma`) and of the LS phase
-(`phase_ff.sigma`), each drawn only above its own threshold (dark grey:
-early-late has > 1 % outliers, |error| > P/(4N_seg), at ≤ −4 dB; light grey:
-the LS phase at ≤ −2 dB). CSB-2D rate-limited to our budget is not drawn:
+**Steady-state RMSE of â vs received SNR at constant Doppler** (left
+axis), and the normalised error RMSE/|a| at |v| = 1 m/s, |a| = 6.7e-4
+(right axis); the WP (−0.89 dB received, 4 dB transmit-referred label) is
+marked. All loops run at **g = 1 (one estimate per window)**, started at
+â = a, a ~ U[−1e-3, 1e-3] per seed, 20 seeds × 25 scored windows. **The
+pipeline (K = 5) lies below the single-window theory because it is not a
+one-window estimate:** it updates 5 times per window on overlapping
+windows (at the same noise bandwidth in Hz as g = 1), and the overlapping
+windows average out most of the detector noise (Step 14). Black: analytic
+σ_e/K_d of a single window for early-late (`analytic_sigma`) and for the LS
+phase (`phase_ff.sigma`), each drawn only above its own threshold (dark
+grey: early-late has > 1 % outliers, |error| > P/(4N_seg), at ≤ −8.9 dB
+received; light grey: the LS phase at ≤ −6.9 dB received). CSB-2D
+rate-limited to our budget is not drawn:
 at constant Doppler an older estimate is as good as a new one, so it equals
 unlimited CSB-2D. At the WP: EL 4.4e-5, LS phase and hybrid 3.5e-5, CSB-2D
 3.5e-5, EL on J 3.5e-5, pipeline 2.7e-5 (SE 3–4 %); the measured
@@ -65,7 +75,11 @@ slowly (no noise × noise term in its coherent window).
 **Steady-state RMSE (a) and normalised error RMSE/|a| (b) vs the Doppler
 value |v| = 0.1–10 m/s at the WP**, constant Doppler, random sign, loops at
 **g = 1 (one estimate per window)**, 10 seeds × 25 windows per point;
-horizontal black lines: analytic σ of early-late and of the LS phase. The
+horizontal black lines: single-window analytic σ of early-late and of the
+LS phase. The y-range of (a) is 2–6e-5 so that the gaps between the methods
+are visible. **The pipeline (K = 5) lies below the single-window theory
+because it uses 5 overlapping windows per window length, i.e. it is not a
+one-window estimate** (Step 14). The
 absolute RMSE is flat in a (report Sec. 4.5): every estimator measures the
 offset of a line near its prediction, whose accuracy does not depend on
 where the line is; hence the normalised error falls as 1/|a| (b), from ~0.5

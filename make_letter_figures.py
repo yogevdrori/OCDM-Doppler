@@ -57,29 +57,46 @@ def sx(v):
 def fig1():
     r = rd("fig1_scurves.csv")
     e = np.array([float(x["eps"]) for x in r]) * 1e3
-    fig, ax = plt.subplots(figsize=(W, H))
-    for k, key in (("early_late", "el"), ("ls_phase", "ls"),
-                   ("el_on_J", "j")):
-        c, m, ls, lab = STY[key]
-        lab = {"el": r"Early-late, $N_\mathrm{seg} = 6144$",
-               "ls": r"LS phase, $N_s = 1536$",
-               "j": r"Early-late on $J$, $L = 20000$"}[key]
-        ax.plot(e, np.array([float(x[k]) for x in r]) * 1e3, color=c, ls=ls,
-                marker=m, markevery=10, label=lab)
-    ax.plot(e, e, color="0.6", lw=0.6, ls=(0, (1, 2)))
-    for x, t, yt in ((P / NS, r"$P/N_\mathrm{seg}$", -6.9),
-                     (P / (2 * NSS), r"$P/(2N_s)$", -6.9),
-                     (P / L, r"$P/L$", -6.9)):
+    cols = {"el": "early_late", "ls": "ls_phase", "j": "el_on_J"}
+    labs = {"el": r"Early-late, $N_\mathrm{seg} = 6144$",
+            "ls": r"LS phase, $N_s = 1536$",
+            "j": r"Early-late on $J$, $L = 20000$"}
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(W, 4.6),
+                                 gridspec_kw=dict(height_ratios=(1, 1)))
+    for key in ("el", "ls", "j"):
+        c, m, ls, _ = STY[key]
+        y = np.array([float(x[cols[key]]) for x in r]) * 1e3
+        ax.plot(e, y, color=c, ls=ls, marker=m, markevery=10,
+                label=labs[key])
+        sel = np.abs(e) <= 2.0 + 1e-9
+        bx.plot(e[sel], y[sel], color=c, ls=ls, marker=m, markevery=4,
+                ms=3.5)
+    for a_ in (ax, bx):
+        a_.plot(e, e, color="0.6", lw=0.6, ls=(0, (1, 2)))
+    for x, t in ((P / NS, r"$P/N_\mathrm{seg}$"), (P / (2 * NSS),
+                                                   r"$P/(2N_s)$"),
+                 (P / L, r"$P/L$")):
         for sg in (1, -1):
             ax.axvline(sg * x * 1e3, color="0.75", lw=0.5, ls="--")
-        ax.text(x * 1e3 + 0.12, yt, t, fontsize=7, ha="left", va="bottom")
+        ax.text(x * 1e3 + 0.12, -6.9, t, fontsize=7, ha="left",
+                va="bottom")
+    for x, t in ((P / L, r"$P/L$"), (P / (2 * L), r"$P/(2L)$")):
+        for sg in (1, -1):
+            bx.axvline(sg * x * 1e3, color="0.75", lw=0.5, ls="--")
+        bx.text(x * 1e3 + 0.04, -2.05, t, fontsize=7, ha="left",
+                va="bottom")
     ax.set_xlim(-8, 8)
     ax.set_ylim(-7.5, 10.5)
-    ax.set_xlabel(r"$\varepsilon = a - \hat a$  ($\times 10^{-3}$)")
-    ax.set_ylabel(r"$e/K_d$  ($\times 10^{-3}$)")
+    bx.set_xlim(-2, 2)
+    bx.set_ylim(-2.2, 2.2)
+    for a_, tag in ((ax, "(a)"), (bx, "(b) zoom")):
+        a_.set_xlabel(r"$\varepsilon = a - \hat a$  ($\times 10^{-3}$)")
+        a_.set_ylabel(r"$e/K_d$  ($\times 10^{-3}$)")
+        a_.text(0.015, 0.97, tag, transform=a_.transAxes, fontsize=7,
+                va="top")
     ax.legend(loc="upper center", frameon=False, handlelength=2.2,
               borderaxespad=0.2)
-    fig.tight_layout(pad=0.3)
+    fig.tight_layout(pad=0.3, h_pad=0.6)
     save(fig, "fig1_scurves")
 
 
@@ -88,48 +105,51 @@ def fig2():
     th = rd("fig2_theory.csv")
     meta = rd("fig2_meta.csv")[0]
     an = float(meta["a_norm"])
-    thr = float(meta["threshold_snr_label"]) if meta[
+    off = 4.89                                  # label - received
+    xinf = 19.5
+
+    def rx(v):
+        return (xinf if v in ("inf", "∞") or not np.isfinite(float(v))
+                else float(v) - off)
+    thr = float(meta["threshold_snr_label"]) - off if meta[
         "threshold_snr_label"] else None
+    thr_ls = float(meta["threshold_ls"]) - off if meta.get(
+        "threshold_ls") else None
     fig, ax = plt.subplots(figsize=(W, H))
     for m in F2:
         rows = [x for x in r if x["method"] == m]
-        xs = np.array([sx(x["snr_label"]) for x in rows])
+        xs = np.array([rx(x["snr_label"]) for x in rows])
         ys = np.array([float(x["rmse"]) for x in rows])
         o = np.argsort(xs)
         c, mk, ls, lab = STY[m]
         ax.plot(xs[o], ys[o], color=c, marker=mk, ls=ls, label=lab)
-    xt = np.array([sx(x["snr_label"]) for x in th])
+    xt = np.array([rx(x["snr_label"]) for x in th])
     o = np.argsort(xt)
     for k, ls, lab in (("early_late", "-", "Theory, EL"),
                        ("ls_phase", "--", "Theory, LS")):
         ax.plot(xt[o], np.array([float(x[k]) for x in th])[o], color="k",
                 lw=0.7, ls=ls, label=lab)
-    thr_ls = float(meta["threshold_ls"]) if meta.get("threshold_ls") \
-        else None
     if thr_ls is not None and thr is not None and thr_ls > thr:
         ax.axvspan(thr + 1, thr_ls + 1, color="0.95", lw=0)
     if thr is not None:
-        ax.axvspan(-11, thr + 1, color="0.88", lw=0)
-        ax.text(-10.5, 2.2e-5, "threshold\nregion", fontsize=7, va="bottom")
-    ax.axvline(4, color="0.4", lw=0.6, ls=":")
-    ax.text(4.4, 7e-6, "WP", fontsize=7)
+        ax.axvspan(-16, thr + 1, color="0.88", lw=0)
+        ax.text(-15.5, 2.2e-5, "threshold\nregion", fontsize=7,
+                va="bottom")
+    wp = 4.0 - off
+    ax.axvline(wp, color="0.4", lw=0.6, ls=":")
+    ax.text(wp + 0.4, 7e-6, "WP", fontsize=7)
     ax.set_yscale("log")
     ax.set_ylim(6e-6, 3e-2)
-    ax.set_xlim(-11, 25)
-    ax.set_xticks([-10, -5, 0, 5, 10, 15, 20, INF_X])
-    ax.set_xticklabels(["−10", "−5", "0", "5", "10", "15", "20", "∞"])
-    ax.set_xlabel("SNR label (dB)")
+    ax.set_xlim(-16, 20.5)
+    ax.set_xticks([-15, -10, -5, 0, 5, 10, 15, xinf])
+    ax.set_xticklabels(["−15", "−10", "−5", "0", "5", "10", "15", "∞"])
+    ax.set_xlabel("received SNR (dB)")
     ax.set_ylabel(r"RMSE of $\hat a$")
     lo, hi = ax.get_ylim()
     ax2 = ax.twinx()
     ax2.set_yscale("log")
     ax2.set_ylim(lo / an, hi / an)
     ax2.set_ylabel(r"RMSE / $|a|$, $|v| = 1$ m/s")
-    top = ax.secondary_xaxis("top", functions=(lambda x: x - 4.89,
-                                               lambda x: x + 4.89))
-    top.set_xticks([-15, -10, -5, 0, 5, 10, 15])
-    top.set_xlabel("received SNR (dB)", fontsize=7)
-    top.tick_params(labelsize=7)
     ax.legend(loc="upper right", frameon=False, ncol=2,
               handlelength=1.8, columnspacing=0.6, borderaxespad=0.2)
     fig.tight_layout(pad=0.3)
@@ -161,7 +181,12 @@ def fig3():
         ax.set_xlabel(r"$|v|$ (m/s)")
         ax.set_ylabel(r"RMSE / $|a|$" if norm else r"RMSE of $\hat a$")
         if not norm:
-            ax.set_ylim(1e-5, 2e-4)
+            ax.set_ylim(2e-5, 6e-5)
+            ax.set_yticks([2e-5, 3e-5, 4e-5, 5e-5, 6e-5])
+            ax.set_yticklabels(["2", "3", "4", "5", "6"])
+            ax.minorticks_off()
+            ax.set_xscale("log")
+            ax.set_ylabel(r"RMSE of $\hat a$  ($\times 10^{-5}$)")
         ax.legend(loc="upper right" if norm else "upper left",
                   frameon=False, ncol=2, fontsize=7, handlelength=2.0,
                   columnspacing=0.8)
