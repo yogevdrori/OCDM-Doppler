@@ -31,6 +31,8 @@ Sources:
 | 11 | reproduction of Socheleau's Fig. 6 (his RRC-QPSK signal, single path and image-method multipath) to validate our CSB code | done (see *Step 11 results*): single path matches (threshold within ~1 dB); image-method channels later than his Bellhop curve |
 | 12 | one equal-complexity experiment (constant Doppler): our refinement vs CSB within the same RM budget, CSB-cost tracking, early-late on CSB's cost; capture ranges | done (see *Step 12 results*) |
 | 13 | time-varying Doppler at an acoustic rate (20 kHz preset), three-point (parabolic) detector | done (see *Step 13 results*) |
+| 14 | AUV accelerations: first vs second-order loop; pipelined (sliding-window) loop | done (see *Step 14 results*) |
+| 15 | equal complexity in motion against CSB-2D, phase-difference / LS-phase detectors, freeze-on-dropout rule, Letter figures | done (see *Step 15 results*) |
 
 ## Layout
 
@@ -1188,6 +1190,58 @@ Task file `tasks/step13_acoustic_motion_parabolic.md`.
   its bounded search (|v| ≤ 10 m/s) fails on 20–25 % of the S1 windows.
   Hybrid (early-late on J): best on S1 at 0.5 s (7.2e-5); first-order
   hybrid close to CSB on most waves; early hand-over diverges on fast waves.
+
+## Step 14 results: AUV accelerations, second-order and pipelined loops
+
+Task file `tasks/step14_auv_secondorder_pipeline.md`.
+
+- **Second vs first order** (`results/auv_secondorder.md`, 20 kHz, N_c
+  10000/20000): the lag follows the theory (first order −β/g, second order
+  0); in steady state on long ramps (S1-long, a theory check) the second
+  order is 2–6× better, but it needs n95 = 50–101 blocks to get there; in a
+  realistic AUV manoeuvre (S3, 2–30 s acceleration phases) it gains at most
+  ~10 % (N_c 10000) or nothing (N_c 20000).
+- **Pipelined loop** (`ocdm_doppler/loop_pipeline.py`,
+  `results/pipeline_checks.md`): the detector on a sliding window, K
+  updates per window, same noise bandwidth in Hz. K = 1 reproduces the block
+  loop (1e-13); cost flat in K (46 RM/sample with exact DC removal). At
+  constant Doppler narrow loops are 4.1–4.5× more accurate for K ≥ 5: the
+  linear and data-pattern error terms live only at the window edges and
+  telescope over overlapping windows (B^−1 instead of B^−½); the noise ×
+  noise term does not. Wide loops are limited by the window delay.
+- **Pipeline under motion** (`results/pipeline_motion.md`): K = 5 gains
+  1.3–2.1× in S3 and 1.2–1.5× in the S1-long steady state; worse on waves
+  at 1 s blocks (curvature). The second-order estimates must be referred in
+  time with b̂ (corrected in Step 15, `pipeline_estimates.py`).
+
+## Step 15 results: equal complexity, LS-phase detector, Letter figures
+
+Task file `tasks/step15_letter_equal_complexity.md`.
+
+- **Phase-difference detector** (Oerder-Meyr / Eynard & Laot;
+  `ocdm_doppler/phase_detector.py`, `results/phase_detector.md`): the phase
+  of our lag sum, e_φ = P/(2πN)·arg A = a − â, free from our two probes; half
+  the pull-in and 1.2–1.3× noisier than early-late (predicted by a new
+  analytic σ). The **least-squares phase slope over N_seg/4 segments**
+  (`phase_ff.py`, Kay's estimator) is 0.83–0.87× early-late at the WP at
+  8 RM/sample, but breaks down ~2 dB earlier (unwrapping).
+- **LS-phase loop and hybrid** (`lsphase_loop.py`,
+  `results/lsphase_loop.md`): LS-phase loop 0.82–0.88× the early-late RMSE
+  down to 2 dB; the hybrid (LS unless the phase residual > 0.5 rad) is never
+  worse than early-late, 23 RM/sample.
+- **Equal complexity in motion** (`results/equal_complexity_motion.md`;
+  S3, waves, S4 dropouts; N_c 20000 and 10000): CSB-2D rate-limited to our
+  budgets is 4–14× worse than our loops; unlimited CSB-2D (267–355
+  RM/sample) is matched at the WP by the LS-phase loop (9–10 RM/sample);
+  at −2 dB the CSB family (CSB-2D, early-late on J) is ~1.3× better.
+- **Freeze-on-dropout rule** (`dropout_freeze.py`; same report): a blind
+  energy gate (no false alarm in 16 700 normal windows per SNR) that holds
+  the loop during a dropout; with it our loops re-lock in every profile
+  after 1–4 s dropouts (up to 7–10/100 lost without), early-late on J does
+  not (its narrow lobe): the pull-in advantage.
+- **Letter figures** (`results/figures/letter/`, captions
+  `results/letter_figures.md`, `make_letter_figures.py` from CSVs): S-curves,
+  error vs SNR and vs Doppler value, error vs complexity, S4 re-lock.
 
 ## Step 1 findings (CB-SFS)
 

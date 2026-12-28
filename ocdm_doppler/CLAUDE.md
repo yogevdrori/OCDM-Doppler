@@ -86,7 +86,7 @@ rather than just re-reading the papers:
    priority). Next priorities from the advisor: complexity reduction and
    the comparison with the literature (`../docs/literature.md`).
 
-## Status: Steps 1–5, 7, 9 (static), 10, 11, 12 and 13 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
+## Status: Steps 1–5, 7, 9 (static), 10–15 complete, Step 8 Parts A–D, Step 6 paused after Parts A–B (Step 1 details below)
 
 Package `ocdm_doppler/` (this directory), pure NumPy, no third-party deps
 beyond `numpy`. 10/10 sanity checks pass (`python verify_infrastructure.py`;
@@ -647,6 +647,77 @@ second order pays on a ramp at 0.5 s; CSB-2D's search region |v| ≤ 10 m/s
 is a real limitation for long accelerating runs; early hand-over of the
 hybrid is unsafe on fast waves. The closed-loop excess over the linear
 prediction at 24000/2048 is a per-run, a-dependent detector bias (~3e-6).
+
+### Step 14 (done): AUV accelerations, second-order and pipelined loops
+
+Task file `../tasks/step14_auv_secondorder_pipeline.md`. New:
+`loop_pipeline.py` (`run_pipeline`, `_Probe`, `map_gains`: per-update
+gains at the same noise bandwidth in Hz, `rm_per_sample`); scripts
+`../study_auv_design.py`, `../study_auv_motion.py`, `../auv_profiles.py`,
+`../study_pipeline_checks.py`, `../study_pipeline_motion.py` (+ report_*.py).
+Results: `results/auv_design.md`, `auv_secondorder.md`,
+`pipeline_checks.md`, `pipeline_motion.md`. Raw `results/pipe_motion_raw/`
+is git-ignored (170 MB).
+
+Findings: second order 2–6× better in a ramp's steady state but needs
+n95 = 50–101 blocks; in a 2–30 s manoeuvre it gains ≤ 10 %. Pipelined loop
+(K updates per window): K = 1 == block loop; at constant Doppler narrow
+loops 4.1–4.5× better for K ≥ 5 (the linear and data-pattern error terms
+telescope over overlapping windows; the noise × noise term does not); the
+one-block refinement with a long N_seg (9 blocks, 32768) is still 2–2.3×
+better. Under motion K = 5 gains 1.2–2.1× except on waves at 1 s blocks.
+**Time reference:** the pipeline's â refers to the newest sub-block,
+(K − 1)/2 updates after the window centre; `run_pipeline`'s recorded `cur`
+double-counts the slope — use `pipeline_estimates.py` (Step 15).
+Decisions (Yogev): S1-long with p1 = 0.9 / 0.8 (a theory check, not a
+physical scenario); raw data of large runs not pushed.
+
+### Step 15 (done): equal complexity, LS-phase detector, Letter figures
+
+Task file `../tasks/step15_letter_equal_complexity.md`. New modules:
+`pipeline_estimates.py` (correct time reference of the pipeline's
+estimates: `ref_time`, `estimate_at`, `centre_estimate`,
+`current_estimate`), `phase_detector.py` (phase of the lag sum e_φ =
+P/(2πN) arg A, free from our two probes; analytic σ of e_φ; RM counts),
+`phase_ff.py` (feedforward phase slope on non-overlapping segments:
+Eynard & Laot's mean of differences and the least-squares slope, analytic
+σ), `lsphase_loop.py` (LS-phase detector for the loop, K_d = 1, N_s =
+N_seg/4; hybrid with early-late fallback when the phase residual > 0.5
+rad), `dropout_freeze.py` (`EnergyGate`: window energy < 0.9 × running
+level → hold the loop). Scripts `../study_pipeline_estimates.py`,
+`../study_phase_detector.py`, `../study_phase_ff.py`,
+`../study_lsphase_loop.py`, `../study_eqc_motion.py`,
+`../study_freeze_s4.py`, `../study_letter_data.py`,
+`../export_letter_data.py`, `../make_letter_figures.py` (+ report_*.py).
+Results: `results/pipeline_estimates.md`, `phase_detector.md`,
+`lsphase_loop.md`, `equal_complexity_motion_design.md`,
+`equal_complexity_motion.md` (incl. the freeze section),
+`letter_batch_design.md`, `letter_figures.md`; figures in
+`results/figures/letter/`. Raw: `results/eqc_raw/{S3,S4,W}_*` and
+`results/freeze_raw/` git-ignored; Step 12's files in `eqc_raw/` stay
+tracked.
+
+Findings: e_φ (A2) is 1.2–1.3× noisier than early-late, with half the
+pull-in; the LS phase slope over N_seg/4 segments is 0.83–0.87× early-late
+at the WP (8 RM/sample) but breaks ~2 dB earlier; the hybrid keeps the gain
+and early-late's robustness (23 RM/sample). In motion (S3, waves, S4,
+N_c 20000/10000): CSB-2D rate-limited to our budgets is 4–14× worse;
+unlimited CSB-2D (267–355 RM/sample) is matched by the LS-phase loop at
+the WP; at −2 dB the CSB family (CSB-2D, early-late on J) is ~1.3× better;
+early-late on J diverges with near-deadbeat second-order gains and loses
+lock on fast waves. Freeze rule: no false alarm in 16 700 normal windows
+per SNR; with it all our loops re-lock after 1–4 s dropouts (up to
+7–10/100 lost without), early-late on J does not (its pull-in ±7.5e-4 <
+the truth's change 1.3e-3): the pull-in claim.
+Decisions (Yogev): Eynard & Laot's own form dropped from Part B (the LS
+slope dominates it); early-late stays the loop detector, the LS phase in
+the LS-phase loop and the hybrid; the S4 metrics are "out at the first
+clean block", "never re-locked" and re-lock time (a tracker is not
+frozen unless the freeze rule is on); figures 2–3 use per-window
+estimators (g = 1) and omit rate-limited CSB (equal to CSB at constant
+Doppler). Fixes during the runs: Step 13's `j_e` divides by zero on an
+all-zero window (handled in `study_eqc_motion.j_err`); the J loop's start
+slope used a wrong unit at N_c 10000 (start-up only).
 
 ### Open item (Step 11, Dec 2026): acoustic multipath can cancel the cyclic line
 
